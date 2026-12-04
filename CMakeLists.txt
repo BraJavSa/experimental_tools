@@ -42,7 +42,8 @@ install(PROGRAMS
   src/flat_experiment.py
   src/usv_sim.py
   src/bag_to_csv.py
+  src/odom_tf.py
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch config urdf DESTINATION share/${PROJECT_NAME})
 
 ament_package()

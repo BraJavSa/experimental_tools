@@ -45,7 +45,9 @@ post-production. Their positions are in the CSV `case_<n>_obstacles.csv`.
      file is `openloop.csv`);
    - `bag/`, a rosbag with the odometry, IMU, thruster commands, reference, plan, markers and the data row of every
      period.
-4. On the PC, watch it live in RViz: `rviz2 -d $(ros2 pkg prefix experimental_tools)/share/experimental_tools/config/experiments.rviz`.
+4. On the PC, watch it live in RViz: `ros2 launch experimental_tools view.launch.py`. It shows the model of the real
+   vehicle (odometry), the translucent model of the reference at the current time, the whole active plan (updated
+   when it replans), the initial plan, the obstacles and the pool.
 
 ## Afterwards (on the PC)
 

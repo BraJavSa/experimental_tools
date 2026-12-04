@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<!-- Generic model of PlaDyPos for RViz: 756 x 756 x 280 mm, four thrusters in X (RF, LF, RB, LB at 45 deg).
+     base_link at the water line, x forward, y left, z up. 'hull' and 'accent' set the colours, so the same model
+     shows the real vehicle and the reference. -->
+<robot name="pladypos" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="hull" default="0.92 0.93 0.95 1.0"/>
+  <xacro:arg name="accent" default="0.92 0.35 0.05 1.0"/>
+  <xacro:property name="hull" value="$(arg hull)"/>
+  <xacro:property name="accent" value="$(arg accent)"/>
+
+  <material name="hull"><color rgba="${hull}"/></material>
+  <material name="accent"><color rgba="${accent}"/></material>
+  <material name="dark"><color rgba="0.15 0.17 0.20 1.0"/></material>
+  <material name="white"><color rgba="1 1 1 1"/></material>
+
+  <link name="base_link"/>
+
+  <!-- hull: square body with chamfered corners (box + rotated box) -->
+  <link name="hull">
+    <visual><origin xyz="0 0 0.02"/><geometry><box size="0.62 0.62 0.20"/></geometry><material name="hull"/></visual>
+    <visual><origin xyz="0 0 0.02" rpy="0 0 0.7854"/><geometry><box size="0.74 0.74 0.20"/></geometry><material name="hull"/></visual>
+    <!-- deck -->
+    <visual><origin xyz="0 0 0.125"/><geometry><box size="0.50 0.50 0.01"/></geometry><material name="dark"/></visual>
+    <!-- electronics box -->
+    <visual><origin xyz="-0.04 0 0.17"/><geometry><box size="0.30 0.24 0.08"/></geometry><material name="accent"/></visual>
+    <!-- mast with the AprilTag plate -->
+    <visual><origin xyz="-0.04 0 0.26"/><geometry><cylinder radius="0.012" length="0.10"/></geometry><material name="dark"/></visual>
+    <visual><origin xyz="-0.04 0 0.315"/><geometry><box size="0.20 0.20 0.008"/></geometry><material name="white"/></visual>
+    <visual><origin xyz="-0.04 0 0.32"/><geometry><box size="0.12 0.12 0.004"/></geometry><material name="dark"/></visual>
+    <!-- bow mark -->
+    <visual><origin xyz="0.25 0 0.13" rpy="0 1.5708 0"/><geometry><cylinder radius="0.035" length="0.10"/></geometry><material name="accent"/></visual>
+  </link>
+  <joint name="hull_joint" type="fixed"><parent link="base_link"/><child link="hull"/></joint>
+
+  <xacro:macro name="thruster" params="name x y yaw">
+    <link name="thruster_${name}">
+      <!-- duct along the thrust direction (local x) -->
+      <visual><origin rpy="0 1.5708 0"/><geometry><cylinder radius="0.045" length="0.13"/></geometry><material name="dark"/></visual>
+      <visual><origin xyz="-0.075 0 0" rpy="0 1.5708 0"/><geometry><cylinder radius="0.03" length="0.02"/></geometry><material name="accent"/></visual>
+      <!-- strut to the hull -->
+      <visual><origin xyz="0 0 0.08"/><geometry><box size="0.03 0.012 0.14"/></geometry><material name="dark"/></visual>
+    </link>
+    <joint name="thruster_${name}_joint" type="fixed">
+      <parent link="base_link"/><child link="thruster_${name}"/>
+      <origin xyz="${x} ${y} -0.12" rpy="0 0 ${yaw}"/>
+    </joint>
+  </xacro:macro>
+  <!-- positions and thrust directions of full_actuated_flatness_planning/src/usv_model.hpp -->
+  <xacro:thruster name="RF" x="0.325" y="-0.325" yaw="${radians(45)}"/>
+  <xacro:thruster name="LF" x="0.325" y="0.325" yaw="${radians(-45)}"/>
+  <xacro:thruster name="RB" x="-0.325" y="-0.325" yaw="${radians(135)}"/>
+  <xacro:thruster name="LB" x="-0.325" y="0.325" yaw="${radians(-135)}"/>
+</robot>

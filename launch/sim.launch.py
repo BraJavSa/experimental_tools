@@ -5,7 +5,7 @@
   ros2 launch experimental_tools experiment.launch.py experiment:=sc2
 """
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, SetEnvironmentVariable
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -22,6 +22,7 @@ def generate_launch_description():
         SetEnvironmentVariable('ROS_DOMAIN_ID', LaunchConfiguration('domain_id')),
         Node(package='experimental_tools', executable='usv_sim.py', name='usv_sim', output='screen',
              parameters=[{k: LaunchConfiguration(k) for k, _ in args} | {'config': LaunchConfiguration('config')}]),
-        Node(package='rviz2', executable='rviz2', name='rviz2', condition=IfCondition(LaunchConfiguration('rviz')),
-             arguments=['-d', PathJoinSubstitution([FindPackageShare('experimental_tools'), 'config', 'experiments.rviz'])]),
+        IncludeLaunchDescription(PathJoinSubstitution([FindPackageShare('experimental_tools'), 'launch', 'view.launch.py']),
+                                 launch_arguments={'domain_id': LaunchConfiguration('domain_id')}.items(),
+                                 condition=IfCondition(LaunchConfiguration('rviz'))),
     ])
