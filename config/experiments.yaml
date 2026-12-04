@@ -49,8 +49,8 @@ experiments:
     ramp: 12.0          # start and stop ramps [s]
     # start: centre of the figure, heading along the tangent at th = 0 (atan2(2 Ay, Ax)), at rest
 
-  # scenarios of the paper: the arena of the simulation (13 x 10 m) mapped onto the workspace (x 0.4865, y 0.5751);
-  # obstacle sizes x 0.4865. The hull radius and the margin are not scaled.
+  # scenarios of the paper: the positions of the simulation (arena 13 x 10 m) are mapped onto the workspace
+  # (x 0.4865, y 0.5751); the obstacles keep their sizes, the hull radius and the margin are not scaled.
   # The obstacles are virtual: the planner avoids them and they are added to the video in post-production.
   sc1:
     type: flat
@@ -64,16 +64,16 @@ experiments:
     case: 2
     start_psi: 0.0
     waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
-    circles: [[1.965, 1.551, 0.170], [5.413, 2.385, 0.292], [2.809, 4.800, 0.219]]          # x, y, R
-    rectangles: [[3.923, 1.751, 0.243, 0.584, -0.287], [4.871, 4.114, 0.438, 0.292, 3.005]]    # cx, cy, a, b, theta
+    circles: [[1.965, 1.551, 0.35], [5.413, 2.385, 0.60], [2.809, 4.800, 0.45]]          # x, y, R
+    rectangles: [[3.923, 1.751, 0.50, 1.20, -0.287], [4.871, 4.114, 0.90, 0.60, 3.005]]    # cx, cy, a, b, theta
   sc3:
     type: flat
     case: 3
     start_psi: 0.0
     waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
-    circles: [[1.965, 1.551, 0.170], [5.413, 2.385, 0.292], [2.809, 4.800, 0.219]]
-    rectangles: [[3.923, 1.751, 0.243, 0.584, -0.287], [4.871, 4.114, 0.438, 0.292, 3.005]]
-    pushes: [12, 30, 48, 66, 84, 102]   # the node announces these instants (s) so the operator pushes the vehicle
+    circles: [[1.965, 1.551, 0.35], [5.413, 2.385, 0.60], [2.809, 4.800, 0.45]]
+    rectangles: [[3.923, 1.751, 0.50, 1.20, -0.287], [4.871, 4.114, 0.90, 0.60, 3.005]]
+    # the operator pushes the vehicle at random instants
 
 # options of the flatness core (defaults of closed_loop_sim for cases 1-3)
 flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, psi_chimax: 0.60, psiadj: 1,

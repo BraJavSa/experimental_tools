@@ -20,11 +20,11 @@ Without CasADi or the planning repository the package still builds, but only `op
 | `openloop` | figure eight; the flat-output forces are applied at 30 Hz without a controller |
 | `sc1` | planning and tracking without obstacles |
 | `sc2` | sc1 with five virtual obstacles |
-| `sc3` | sc2 with pushes; the node announces each push (`PUSH in 3 s ... PUSH NOW`) |
+| `sc3` | sc2 with pushes at random instants |
 
 Everything is defined in `config/experiments.yaml`. Coordinates are in the pool frame: origin at corner P4, with x
 along the bottom wall. The workspace covers 90 % of the area seen by the camera. The scenario of the paper is mapped
-onto that workspace. The obstacles are virtual: the planner avoids them, and they are added to the video in
+onto that workspace; the obstacles keep their sizes. They are virtual: the planner avoids them, and they are added to the video in
 post-production. Their positions are in the CSV `case_<n>_obstacles.csv`.
 
 ## In the pool

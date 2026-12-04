@@ -55,7 +55,6 @@ class FlatExperiment(Node):
         self.version = 0
         self.rows, self.replans, self.timing, self.plans = [], [], [], []
         self.info0 = None
-        self.pushes = list(self.exp.get('pushes', []))
         self.t_stale = None
         self.create_timer(self.dt, self.tick)
         self.get_logger().info(f'{self.name}: {len(self.exp["waypoints"])} waypoints, '
@@ -121,15 +120,6 @@ class FlatExperiment(Node):
             if self.version == 1:
                 self.io.add_line('initial_plan', pts, (0.3, 0.3, 0.3, 0.6), 0.015)
                 self.io.publish_markers()
-        for tp in list(self.pushes):   # sc3: announce the pushes
-            if t >= tp - 3.0:
-                if t < tp:
-                    self.get_logger().warn(f'PUSH in {math.ceil(tp - t):.0f} s', throttle_duration_sec=0.9)
-                else:
-                    self.get_logger().warn('PUSH NOW')
-                if t >= tp:
-                    self.pushes.remove(tp)
-                break
         if out[37] > 0:
             self.get_logger().info('experiment finished')
             self.finished = True
