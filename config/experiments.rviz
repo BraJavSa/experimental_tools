@@ -1,0 +1,117 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Time
+    Name: Time
+    SyncMode: 0
+    SyncSource: ""
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Alpha: 0.3
+      Cell Size: 1
+      Color: 160; 160; 164
+      Plane: XY
+      Plane Cell Count: 14
+      Offset: {X: -1.2, Y: -1.4, Z: 0}
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Pool, obstacles, waypoints
+      Enabled: true
+      Topic:
+        Value: /usv5/experiment/markers
+        Depth: 5
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+      Value: true
+    - Class: rviz_default_plugins/Path
+      Name: Active plan
+      Enabled: true
+      Color: 37; 99; 235
+      Line Style: Billboards
+      Line Width: 0.03
+      Alpha: 1
+      Buffer Length: 1
+      Topic:
+        Value: /usv5/experiment/plan
+        Depth: 5
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+      Value: true
+    - Class: rviz_default_plugins/Odometry
+      Name: Vehicle
+      Enabled: true
+      Keep: 4000
+      Position Tolerance: 0.02
+      Angle Tolerance: 0.2
+      Shape:
+        Value: Arrow
+        Color: 234; 88; 12
+        Alpha: 1
+        Shaft Length: 0.35
+        Shaft Radius: 0.02
+        Head Length: 0.1
+        Head Radius: 0.05
+      Covariance:
+        Value: false
+      Topic:
+        Value: /usv5/odometry/filtered
+        Depth: 10
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+      Value: true
+    - Class: rviz_default_plugins/Odometry
+      Name: Reference
+      Enabled: true
+      Keep: 1
+      Position Tolerance: 0.001
+      Angle Tolerance: 0.001
+      Shape:
+        Value: Arrow
+        Color: 31; 41; 55
+        Alpha: 1
+        Shaft Length: 0.45
+        Shaft Radius: 0.03
+        Head Length: 0.12
+        Head Radius: 0.07
+      Covariance:
+        Value: false
+      Topic:
+        Value: /usv5/experiment/reference
+        Depth: 10
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 255; 255; 255
+    Fixed Frame: odom
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 110
+      X: -1.2
+      Y: -1.4
+      Angle: 0
+      Target Frame: <Fixed Frame>
+      Value: TopDownOrtho (rviz_default_plugins)
+    Saved: ~
+Window Geometry:
+  Width: 1400
+  Height: 1000

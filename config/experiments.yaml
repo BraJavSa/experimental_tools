@@ -1,0 +1,80 @@
+# Pool experiments with PlaDyPos.
+# All the experiment coordinates are in the POOL FRAME: origin at the bottom-left corner P4, x along the bottom wall
+# (P4 -> P1), y towards P3, z up. Lengths in m, angles in rad unless the key says _deg.
+
+pool:
+  # corners measured in the odom frame of the overhead camera (same as pool_boundary_publisher.py)
+  corners_odom: [[2.2248, -4.6310], [2.3348, 1.4320], [-4.3201, 1.8269], [-4.6942, -4.4201]]   # P1, P2, P3, P4
+  frame: {origin: [-4.6942, -4.4201], yaw_deg: -2.586}     # pool frame in odom (from the corners)
+  camera_area: [0.09, 6.76, 0.10, 6.16]                     # area visible to the camera (inside the walls)
+  arena: [0.263, 6.587, 0.257, 6.008]                       # workspace = 90 % of that area, centred: xmin, xmax, ymin, ymax
+  wall_stop: 0.45                                           # the open-loop test stops if the centre gets closer [m]
+
+topics:
+  odom: /usv5/odometry/filtered       # nav_msgs/Odometry, odom frame, twist in the body frame
+  pwm: /usv5/pwm_out                  # std_msgs/Float32MultiArray, commands mu in [-1, 1] per Arduino channel
+  autonomous: /usv5/autonomous_active # std_msgs/Bool, keeps the joystick mixer quiet
+  reference: /usv5/experiment/reference   # nav_msgs/Odometry, reference pose and velocity (odom frame)
+  data: /usv5/experiment/data         # std_msgs/Float64MultiArray, one row of the CSV (see README)
+  plan: /usv5/experiment/plan         # nav_msgs/Path, active plan (odom frame)
+  markers: /usv5/experiment/markers   # visualization_msgs/MarkerArray, obstacles, corridor, waypoints, pool
+
+motor_mapping: {1: RF, 2: LF, 3: RB, 4: LB}   # Arduino channel -> thruster (pladypos config/motor_mapping.yaml)
+output_dir: ~/experiments                      # CSV and rosbag of every run: <output_dir>/<experiment>_<date>/
+odom_timeout: 0.3                              # without odometry for this long the thrusters are stopped [s]
+odom_abort: 3.0                                # and after this long the experiment is aborted [s]
+
+# go to the start pose: inverse dynamics + PD on a smooth straight-line reference
+go_to_start:
+  speed: 0.12           # cruise speed of the reference [m/s]
+  yaw_rate: 0.15        # turning rate of the reference [rad/s]
+  wn: 0.6               # natural frequency of the position error [rad/s] (critically damped)
+  wn_psi: 0.9           # natural frequency of the heading error [rad/s]
+  ki: 0.05              # integral gain of the position error (slow, removes the basin drift)
+  kappa: 0.6            # fraction of the thrust range [Tmin, Tmax] that may be used
+  tol_pos: 0.05         # in position when the error is below tol_pos [m], tol_psi_deg and the speed below tol_vel
+  tol_psi_deg: 3.0
+  tol_vel: 0.02
+  settle: 3.0           # ... during settle [s]
+
+experiments:
+  # open-loop test of the flat map: figure eight, the forces of the flat output are applied at 30 Hz without feedback
+  openloop:
+    type: openloop
+    center: [3.42, 3.13]
+    Ax: 2.2
+    Ay: 1.6
+    period: 80.0        # one lap at cruise [s]
+    laps: 1.0
+    ramp: 12.0          # start and stop ramps [s]
+    # start: centre of the figure, heading along the tangent at th = 0 (atan2(2 Ay, Ax)), at rest
+
+  # scenarios of the paper: the arena of the simulation (13 x 10 m) mapped onto the workspace (x 0.4865, y 0.5751);
+  # obstacle sizes x 0.4865. The hull radius and the margin are not scaled.
+  # The obstacles are virtual: the planner avoids them and they are added to the video in post-production.
+  sc1:
+    type: flat
+    case: 1
+    start_psi: 0.0
+    waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
+    circles: []
+    rectangles: []
+  sc2:
+    type: flat
+    case: 2
+    start_psi: 0.0
+    waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
+    circles: [[1.965, 1.551, 0.170], [5.413, 2.385, 0.292], [2.809, 4.800, 0.219]]          # x, y, R
+    rectangles: [[3.923, 1.751, 0.243, 0.584, -0.287], [4.871, 4.114, 0.438, 0.292, 3.005]]    # cx, cy, a, b, theta
+  sc3:
+    type: flat
+    case: 3
+    start_psi: 0.0
+    waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
+    circles: [[1.965, 1.551, 0.170], [5.413, 2.385, 0.292], [2.809, 4.800, 0.219]]
+    rectangles: [[3.923, 1.751, 0.243, 0.584, -0.287], [4.871, 4.114, 0.438, 0.292, 3.005]]
+    pushes: [12, 30, 48, 66, 84, 102]   # the node announces these instants (s) so the operator pushes the vehicle
+
+# options of the flatness core (defaults of closed_loop_sim for cases 1-3)
+flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, psi_chimax: 0.60, psiadj: 1,
+               rr: 0.50, margin: 0.15, hold_after: 15.0}

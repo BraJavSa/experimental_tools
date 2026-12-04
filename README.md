@@ -1,0 +1,61 @@
+# experimental_tools
+
+Pool experiments with PlaDyPos. `pladypos` runs the vehicle (Arduino, IMU, cameras, Zenoh). This package runs the
+experiments: it takes the vehicle to the start pose, runs the experiment, and records it.
+
+## Install (on the vehicle and on the PC)
+
+```bash
+pip install --user casadi            # Ubuntu 24.04: add --break-system-packages
+cd ~/ros2_ws/src && git clone https://github.com/BraJavSa/experimental_tools
+# full_actuated_flatness_planning must be in ~/ros2_ws/src as well (planner and FMPC, sc1-sc3)
+cd ~/ros2_ws && colcon build --packages-select experimental_tools && source install/setup.bash
+```
+Without CasADi or the planning repository the package still builds, but only `openloop` is available.
+
+## Experiments
+
+| Name | Content |
+|---|---|
+| `openloop` | figure eight; the flat-output forces are applied at 30 Hz without a controller |
+| `sc1` | planning and tracking without obstacles |
+| `sc2` | sc1 with five virtual obstacles |
+| `sc3` | sc2 with pushes; the node announces each push (`PUSH in 3 s ... PUSH NOW`) |
+
+Everything is defined in `config/experiments.yaml`. Coordinates are in the pool frame: origin at corner P4, with x
+along the bottom wall. The workspace covers 90 % of the area seen by the camera. The scenario of the paper is mapped
+onto that workspace. The obstacles are virtual: the planner avoids them, and they are added to the video in
+post-production. Their positions are in the CSV `case_<n>_obstacles.csv`.
+
+## In the pool
+
+1. Start `pladypos` as usual (USER_GUIDE): core and Zenoh on the vehicle, and the camera server.
+2. On the vehicle, go to the start pose:
+   ```bash
+   ros2 launch experimental_tools go_to_start.launch.py experiment:=sc2
+   ```
+   This uses an inverse-dynamics position controller on a smooth straight-line reference. When it prints
+   `IN POSITION`, stop it with Ctrl+C.
+3. On the vehicle, run the experiment:
+   ```bash
+   ros2 launch experimental_tools experiment.launch.py experiment:=sc2
+   ```
+   It ends by itself; Ctrl+C stops the thrusters. A single folder `~/experiments/sc2_<date>/` holds:
+   - the CSVs, with the same files and columns as `closed_loop_sim` (`case_<n>_traj.csv`, ...; for `openloop` the
+     file is `openloop.csv`);
+   - `bag/`, a rosbag with the odometry, IMU, thruster commands, reference, plan, markers and the data row of every
+     period.
+4. On the PC, watch it live in RViz: `rviz2 -d $(ros2 pkg prefix experimental_tools)/share/experimental_tools/config/experiments.rviz`.
+
+## Afterwards (on the PC)
+
+```bash
+scp -r usv5:~/experiments/sc2_<date> ~/experiments/
+ros2 launch experimental_tools replay.launch.py bag:=~/experiments/sc2_<date>/bag      # replay in RViz
+ros2 run experimental_tools bag_to_csv.py ~/experiments/sc2_<date>/bag                  # CSV from the bag if needed
+```
+
+## Test without the vehicle
+
+`ros2 launch experimental_tools sim.launch.py` starts a simulated vehicle (nominal model, the same topics as the real
+one) and RViz. Steps 2 and 3 are then run as in the pool.
