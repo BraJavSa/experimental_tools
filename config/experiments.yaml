@@ -118,4 +118,5 @@ flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, 
 
 # gains of the Super-Twisting SMC (passive Fossen/Slotine-Li form, tuned with Fossen EKF)
 sta_options: {lam: [0.55, 0.50, 1.00], k1: [0.16, 0.14, 0.45], k2: [0.045, 0.040, 0.15],
-              w_max: [0.25, 0.25, 0.80], phi_s: 0.09, kappa: 0.90, tau_alpha: 0.22}
+              w_max: [0.25, 0.25, 0.80], phi_s: 0.09, kappa: 0.90, tau_alpha: 0.22,
+              ff_damping: [0.30, 0.30, 0.25]}   # damping feedforward scale, T1 Dec 2026 ([1, 1, 1] = model)

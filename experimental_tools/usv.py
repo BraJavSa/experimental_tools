@@ -110,6 +110,15 @@ def damping_passive(nu, nud):
                      (P['m22'] - P['m11']) * u * vd + (P['Nr'] + P['Nrr'] * abs(r)) * rd])
 
 
+def damping_linear_part(nu, x):
+    """D(nu) x (body): the damping matrix of the model evaluated at nu, applied to x."""
+    u, v, r = nu
+    P = PAR
+    return np.array([(P['Xu'] + P['Xuu'] * abs(u)) * x[0],
+                     (P['Yv'] + P['Yvv'] * abs(v)) * x[1],
+                     (P['Nr'] + P['Nrr'] * abs(r)) * x[2]])
+
+
 def nu_dot(nu, tau):
     return (np.asarray(tau, float) - damping(nu)) / M
 
@@ -376,6 +385,10 @@ class STAController:
         self.phi_s = float(opt.get('phi_s', 0.09))
         self.kappa = float(opt.get('kappa', 0.90))
         self.tau_alpha = float(opt.get('tau_alpha', 0.22))
+        # scale of the damping feedforward D(nu) J^T deta_d (the feedback part D(nu) Lambda eps is not scaled).
+        # T1 (Dec 2026): w cancelled 69-83 % of that feedforward in every axis and run, i.e. at these low commands the
+        # vehicle needs 20-30 % of the identified damping (model identified at full thrust only).
+        self.ff_damping = np.asarray(opt.get('ff_damping', [1.0, 1.0, 1.0]), dtype=float)
         self.w = np.zeros(3, dtype=float)
         self.tau_filt = None
 
@@ -406,7 +419,8 @@ class STAController:
         sgn = np.tanh(s / self.phi_s) if self.phi_s > 0.0 else np.sign(s)
         w_used = self.w.copy()
         gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * sgn) + w_used
-        tau = M * gamma + damping_passive(nu, nud)
+        nu_ff = Jt @ deta_d
+        tau = M * gamma + damping_passive(nu, nud) - damping_linear_part(nu, (1.0 - self.ff_damping) * nu_ff)
 
         # Gentle low-pass on generalized forces to suppress 0.6 Hz velocity-noise jitter
         if 0.0 < self.tau_alpha < 1.0:

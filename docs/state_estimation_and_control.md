@@ -49,7 +49,8 @@ $$x = \begin{bmatrix} x & y & \psi & u & v & r & b_r \end{bmatrix}^T$$
 - **Covariance propagation:** analytical Jacobian $F = I + \frac{\partial f}{\partial x}\Delta t$,
   $P \leftarrow F P F^T + Q \Delta t$ with
   $Q = \operatorname{diag}(q_{pos},\ q_{pos},\ q_{psi},\ q_{vel},\ q_{vel},\ 0.25,\ q_{bias})$ (ROS parameters):
-  `q_pos` 0.0005, `q_psi` 0.0001, `q_vel` 0.12, `q_bias` 0.0005 (first T1 run: 0.002, 0.002, 0.12, 0.005).
+  `q_pos` 0.0005, `q_psi` 0.0001, `q_vel` 0.12, `q_bias` 0.0005 (first T1 run: 0.002, 0.002, 0.12, 0.005);
+  `damping_scale` `[0.30, 0.30, 0.25]` scales the identified damping (see section 3).
   The heading follows the integrated gyro (it matches the camera heading within 0.004–0.014 rad over a run once the
   bias is removed) and the camera corrects it; the position is smoothed mildly. `q_vel` stays high: a model-weighted
   velocity lags 45° instead of 25° at 0.4 Hz, which is where the vehicle oscillated in runs 2 and 3.
@@ -117,5 +118,18 @@ dynamics, guaranteeing passivity and preventing negative effective damping / run
 - `k2`: `[0.045, 0.040, 0.15]`
 - `w_max`: `[0.25, 0.25, 0.80]`
 - `phi_s`: `0.09`, `kappa`: `0.90`, `tau_alpha`: `0.22`
+- `ff_damping`: `[0.30, 0.30, 0.25]`: scale of the damping feedforward $D(\nu)J^\top\dot\eta_d$ only (the feedback part
+  $D(\nu)\Lambda\varepsilon$ and the gains are unchanged); `[1, 1, 1]` = identified model.
+
+### Model mismatch at low thrust (T1, Dec 2026)
+The model was identified with the thrusters at full command ($|\mu| = 1$); in T1 they work at $|\mu| \approx 0.1$–$0.4$.
+With $s \approx 0$ the integral term satisfies $M w \approx (c - 1) D(\nu)\nu_{ff}$: a fit over four runs gives
+$c = 0.29, 0.27, 0.21$ (u, v, r; $R^2$ 0.81–0.99), i.e. the vehicle needs 20–30 % of the identified damping
+(or, equivalently in steady state, more thrust than the curve gives). Consequences: $w$, a slow body-frame
+integrator, had to hold ~3 N that rotate relative to the hull, so $s$ stayed at ~0.019 m/s across the path (constant
+cross-track error 3.3 cm); and the EKF, with the same damping, predicted too little speed (vehicle ~4 cm ahead).
+Corrections: `ff_damping` here and `damping_scale` `[0.30, 0.30, 0.25]` in `direct_usv_fusion.py`. In the closed-loop
+simulation with a plant at 20–50 % of the damping (or 2–3.5× the thrust) the position RMS drops from 5.5–7.9 cm to
+1.2–2.5 cm; each correction alone gives about half of that. A new identification at low commands would replace both.
 - Trajectories (camera `.202`, centered at `[3.376, 3.360]`): `t1` (circle, 85 s), `t2` (figure-8, 115 s), `t3`
   (Lissajous 2:3, 200 s).
