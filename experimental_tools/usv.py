@@ -369,13 +369,13 @@ class STAController:
 
     def __init__(self, opt=None):
         opt = opt or {}
-        self.lam = np.asarray(opt.get('lam', [0.40, 0.32, 0.60]), dtype=float)
-        self.k1 = np.asarray(opt.get('k1', [0.18, 0.12, 0.30]), dtype=float)
-        self.k2 = np.asarray(opt.get('k2', [0.035, 0.025, 0.07]), dtype=float)
+        self.lam = np.asarray(opt.get('lam', [0.35, 0.30, 0.55]), dtype=float)
+        self.k1 = np.asarray(opt.get('k1', [0.14, 0.11, 0.24]), dtype=float)
+        self.k2 = np.asarray(opt.get('k2', [0.025, 0.020, 0.05]), dtype=float)
         self.w_max = np.asarray(opt.get('w_max', [0.25, 0.25, 0.60]), dtype=float)
-        self.phi_s = float(opt.get('phi_s', 0.08))
+        self.phi_s = float(opt.get('phi_s', 0.10))
         self.kappa = float(opt.get('kappa', 0.90))
-        self.tau_alpha = float(opt.get('tau_alpha', 0.40))
+        self.tau_alpha = float(opt.get('tau_alpha', 0.25))
         self.w = np.zeros(3, dtype=float)
         self.tau_filt = None
 
@@ -423,7 +423,10 @@ class STAController:
         if scaled:
             tau = tau * (lim / spread)
 
-        f_cmd, ok_alloc = allocate(tau)
+        # Smooth minimum-norm allocation (no discontinuous deadzone-jumping lambda flips)
+        f0 = BP @ tau
+        f_cmd = np.clip(f0, T_MIN, T_MAX)
+        ok_alloc = bool(np.all((f0 >= T_MIN) & (f0 <= T_MAX)))
         mu = np.array([mu_from_thrust(v) for v in f_cmd], dtype=float)
         f_actual = np.array([thrust_from_mu(m) for m in mu], dtype=float)
         tau_actual = B @ f_actual
