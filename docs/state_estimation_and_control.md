@@ -79,9 +79,18 @@ $P \leftarrow FPF^T + Q\Delta t$.
 | `r_cam_psi` | $0.010$ rad | camera heading noise |
 | `r_gyro` | $0.007$ rad/s | gyro white noise |
 | `camera_delay_comp`, `camera_delay_sec` | true, 0.09 s | per-frame delay from the image stamp; 0.09 s if the stamp is invalid |
+| `bias_gate`, `bias_persist` | 3σ, 1 sample | gyro innovation beyond the gate (the model predicts r) is a bias step: the bias variance is inflated so the step goes to $b_r$, not to $r$ |
 
 Camera lost for > 1.5 s: prediction stops and the estimate is no longer published (the controller stops the
 thrusters); re-initialization on the next tag. Jumps > 1.2 m in one frame are rejected.
+
+### Gyro bias steps (T1 run 5)
+In T1 run 5 the gyro offset jumped by 0.05–0.1 rad/s at a few instants and stayed (the torque reacts only afterwards,
+so the vehicle did not turn). With a slow bias ($q_{bias}$ from the random walk) the step went into $r$: spike in the
+estimated yaw rate, torque spike of the controller, heading excursions up to 0.1 rad while the camera brought the bias
+back. Since the model predicts $r$, a gyro innovation beyond 3σ is a bias step: $P_{b_r b_r} \mathrel{+}= \tilde z^2$
+before the update. Replay with injected steps (0.05–0.1 rad/s): yaw-rate error 0.020 → 0.013 rad/s (validation) and
+0.013 → 0.009 rad/s (identification); no change without steps.
 
 ### Offline evaluation (replay of the bags)
 `direct_usv_fusion.FossenEKF` replayed on the identification and validation bags (vehicle clock) and compared with a
