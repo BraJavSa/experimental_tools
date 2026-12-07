@@ -21,6 +21,10 @@ building. Without them the package still builds cleanly with `openloop` and `t1`
 
 ## Experiments
 
+Detailed documentation of the NED/FRD frames, the 6-state Fossen model-based EKF (`direct_usv_fusion.py`), and the
+passive Super-Twisting SMC (`sta_experiment.py`) is in
+[docs/state_estimation_and_control.md](docs/state_estimation_and_control.md).
+
 | Name | Content |
 |---|---|
 | `openloop` | figure eight; the flat-output forces are applied at 30 Hz without a controller |
