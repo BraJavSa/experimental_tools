@@ -82,29 +82,6 @@ Visualization Manager:
       Show Names: true
       Update Interval: 0
       Value: true
-    - Class: rviz_default_plugins/Odometry
-      Name: Vehicle trail
-      Enabled: true
-      Keep: 300
-      Position Tolerance: 0.08
-      Angle Tolerance: 0.3
-      Shape:
-        Value: Arrow
-        Color: 234; 88; 12
-        Alpha: 1
-        Shaft Length: 0.12
-        Shaft Radius: 0.008
-        Head Length: 0.04
-        Head Radius: 0.02
-      Covariance:
-        Value: false
-      Topic:
-        Value: /usv5/odometry/filtered
-        Depth: 10
-        Durability Policy: Volatile
-        History Policy: Keep Last
-        Reliability Policy: Best Effort
-      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
