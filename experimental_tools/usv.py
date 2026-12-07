@@ -1,7 +1,7 @@
 """Model of PlaDyPos, thruster allocation and thrust curve, pool frame and configuration of the experiments.
 
 The model, the allocation rule and the thrust curve are the same as in full_actuated_flatness_planning/src/usv_model.hpp
-(stage 2 of the identification, pladypos/config/model_params.json and thrusters_config.json).
+(pladypos/model_identification, config/model_params.json; thrust f = k+- mu|mu|).
 Thruster order everywhere in this package: RF, LF, RB, LB (right front, left front, right back, left back).
 """
 import ctypes
@@ -13,12 +13,11 @@ import numpy as np
 import yaml
 
 # ---------------------------------------------------------------- model (positive damping coefficients)
-PAR = dict(m11=28.944808, m22=38.524132, m33=1.759612, Xu=33.579519, Xuu=0.855104,
-           Yv=20.406021, Yvv=15.347214, Nr=2.930326, Nrr=0.348654)
-T_MAX, T_MIN = 8.349216, -4.180447          # thrust at mu = +-1 [N]
-DEADZONE, THR_MIN = 0.01, 0.15               # |mu| < DEADZONE and |f| < THR_MIN give no thrust
-RPOS = dict(A=1e-06, K=500.0, B=2.069822, v=0.100673, C=1.383623, M=1e-05)
-RNEG = dict(A=-8.000065, K=-1e-05, B=3.501379, v=0.911514, C=0.961836, M=-1.0)
+PAR = dict(m11=22.0686, m22=21.8039, m33=0.713, Xu=1.5484, Xuu=33.6047,
+           Yv=2.4308, Yvv=32.3963, Nr=0.1545, Nrr=1.3448)
+K_POS, K_NEG = 8.4925, 4.2175                # thrust f = K_POS mu|mu| (mu >= 0), K_NEG mu|mu| (mu < 0) [N]
+T_MAX, T_MIN = K_POS, -K_NEG                # thrust at mu = +-1 [N]
+THR_MIN = 0.0                               # the thrust model has no dead zone
 # FRD body frame (+x forward, +y right, +z down, +r clockwise): RF, LF, RB, LB
 THR = [(0.325, 0.325, -45.0), (0.325, -0.325, 45.0), (-0.325, 0.325, -135.0), (-0.325, -0.325, 135.0)]
 NAMES = ['RF', 'LF', 'RB', 'LB']
@@ -36,28 +35,13 @@ def yaw_of(q):
     return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
-def _richards(mu, p):
-    return p['A'] + (p['K'] - p['A']) / (p['C'] + math.exp(-p['B'] * (mu - p['M']))) ** (1.0 / p['v'])
-
-
-def _richards_inv(T, p):
-    return p['M'] - math.log(((p['K'] - p['A']) / (T - p['A'])) ** p['v'] - p['C']) / p['B']
-
-
 def thrust_from_mu(mu):
-    T = _richards(mu, RPOS) if mu > DEADZONE else (_richards(mu, RNEG) if mu < -DEADZONE else 0.0)
-    return min(T_MAX, max(T_MIN, T))
+    mu = min(1.0, max(-1.0, mu))
+    return (K_POS if mu >= 0.0 else K_NEG) * mu * abs(mu)
 
 
 def mu_from_thrust(f):
-    if f >= THR_MIN:
-        f = min(max(f, _richards(DEADZONE, RPOS)), T_MAX)
-        m = _richards_inv(f, RPOS) if f < _richards(1.0, RPOS) else 1.0
-    elif f <= -THR_MIN:
-        f = max(min(f, _richards(-DEADZONE, RNEG) - 1e-9), T_MIN)
-        m = _richards_inv(f, RNEG)
-    else:
-        m = 0.0
+    m = math.sqrt(f / K_POS) if f >= 0.0 else -math.sqrt(-f / K_NEG)
     return min(1.0, max(-1.0, m))
 
 
@@ -108,15 +92,6 @@ def damping_passive(nu, nud):
     return np.array([-P['m22'] * v * rd + (P['Xu'] + P['Xuu'] * abs(u)) * ud,
                      P['m11'] * u * rd + (P['Yv'] + P['Yvv'] * abs(v)) * vd,
                      (P['m22'] - P['m11']) * u * vd + (P['Nr'] + P['Nrr'] * abs(r)) * rd])
-
-
-def damping_linear_part(nu, x):
-    """D(nu) x (body): the damping matrix of the model evaluated at nu, applied to x."""
-    u, v, r = nu
-    P = PAR
-    return np.array([(P['Xu'] + P['Xuu'] * abs(u)) * x[0],
-                     (P['Yv'] + P['Yvv'] * abs(v)) * x[1],
-                     (P['Nr'] + P['Nrr'] * abs(r)) * x[2]])
 
 
 def nu_dot(nu, tau):
@@ -385,10 +360,6 @@ class STAController:
         self.phi_s = float(opt.get('phi_s', 0.09))
         self.kappa = float(opt.get('kappa', 0.90))
         self.tau_alpha = float(opt.get('tau_alpha', 0.22))
-        # scale of the damping feedforward D(nu) J^T deta_d (the feedback part D(nu) Lambda eps is not scaled).
-        # T1 (Dec 2026): w cancelled 69-83 % of that feedforward in every axis and run, i.e. at these low commands the
-        # vehicle needs 20-30 % of the identified damping (model identified at full thrust only).
-        self.ff_damping = np.asarray(opt.get('ff_damping', [1.0, 1.0, 1.0]), dtype=float)
         self.w = np.zeros(3, dtype=float)
         self.tau_filt = None
 
@@ -419,8 +390,7 @@ class STAController:
         sgn = np.tanh(s / self.phi_s) if self.phi_s > 0.0 else np.sign(s)
         w_used = self.w.copy()
         gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * sgn) + w_used
-        nu_ff = Jt @ deta_d
-        tau = M * gamma + damping_passive(nu, nud) - damping_linear_part(nu, (1.0 - self.ff_damping) * nu_ff)
+        tau = M * gamma + damping_passive(nu, nud)
 
         # Gentle low-pass on generalized forces to suppress 0.6 Hz velocity-noise jitter
         if 0.0 < self.tau_alpha < 1.0:
