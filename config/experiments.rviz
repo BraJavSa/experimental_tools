@@ -100,8 +100,8 @@ Visualization Manager:
       Enable Stereo Rendering:
         Value: false
       Focal Point:
-        X: 1.32
-        Y: 1.53
+        X: -1.04
+        Y: 1.46
         Z: 0.0
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05

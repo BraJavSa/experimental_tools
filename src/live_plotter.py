@@ -2,16 +2,17 @@
 """Real-time GCS live plotter for experimental_tools (runs on the PC, ROS_DOMAIN_ID=0).
 
 Subscribes to /usv5/experiment/data (published at 30 Hz by sta_experiment.py) and displays 4 live subplots
-with LaTeX-style mathematical notation:
+with fixed scales and full experiment history from t = 0:
   1. Position Error: e_x, e_y [m]
   2. Heading Error: e_psi [rad]
   3. Sliding Errors: s_u, s_v, s_r
   4. Applied Control Actions: tau_u, tau_v, tau_r
 
 Usage (on the PC):
-  ros2 run experimental_tools live_plotter.py
+  ros2 run experimental_tools live_plotter.py [duration_s]   # default duration_s = 90 (use 120 for T2, 210 for T3)
 """
 import os
+import sys
 import threading
 from collections import deque
 
@@ -25,7 +26,7 @@ from std_msgs.msg import Float64MultiArray
 
 
 class LivePlotterNode(Node):
-    def __init__(self, max_pts=1800):
+    def __init__(self, max_pts=15000):
         super().__init__('live_plotter')
         self.lock = threading.Lock()
         self.cols = {}
@@ -82,6 +83,8 @@ class LivePlotterNode(Node):
 
 def main():
     os.environ.setdefault('ROS_DOMAIN_ID', '0')
+    t_window = float(sys.argv[1]) if len(sys.argv) > 1 else 90.0
+
     rclpy.init()
     node = LivePlotterNode()
     spin_thread = threading.Thread(target=lambda: _spin(node), daemon=True)
@@ -112,6 +115,8 @@ def main():
     ax_pos.set_title('Position Error')
     ax_pos.set_ylabel(r'$[\mathrm{m}]$')
     ax_pos.set_xlabel(r'$t\ [\mathrm{s}]$')
+    ax_pos.set_xlim(0.0, t_window)
+    ax_pos.set_ylim(-0.55, 0.55)
     ax_pos.legend(loc='upper right')
 
     l_psi, = ax_psi.plot([], [], color='tab:green', lw=1.6, label=r'$e_\psi$')
@@ -119,6 +124,8 @@ def main():
     ax_psi.set_title('Heading Error')
     ax_psi.set_ylabel(r'$[\mathrm{rad}]$')
     ax_psi.set_xlabel(r'$t\ [\mathrm{s}]$')
+    ax_psi.set_xlim(0.0, t_window)
+    ax_psi.set_ylim(-0.5, 0.5)
     ax_psi.legend(loc='upper right')
 
     l_su, = ax_vel.plot([], [], lw=1.5, label=r'$s_u$')
@@ -128,6 +135,8 @@ def main():
     ax_vel.set_title('Sliding Errors')
     ax_vel.set_ylabel(r'$[\mathrm{m/s},\ \mathrm{rad/s}]$')
     ax_vel.set_xlabel(r'$t\ [\mathrm{s}]$')
+    ax_vel.set_xlim(0.0, t_window)
+    ax_vel.set_ylim(-0.5, 0.5)
     ax_vel.legend(loc='upper right')
 
     l_tu, = ax_tau.plot([], [], lw=1.5, label=r'$\tau_u$')
@@ -137,6 +146,8 @@ def main():
     ax_tau.set_title('Applied Control Actions')
     ax_tau.set_ylabel(r'$[\mathrm{N},\ \mathrm{N{\cdot}m}]$')
     ax_tau.set_xlabel(r'$t\ [\mathrm{s}]$')
+    ax_tau.set_xlim(0.0, t_window)
+    ax_tau.set_ylim(-12.0, 12.0)
     ax_tau.legend(loc='upper right')
 
     def update(_frame):
@@ -154,11 +165,11 @@ def main():
         l_su.set_data(t, su); l_sv.set_data(t, sv); l_sr.set_data(t, sr)
         l_tu.set_data(t, tu); l_tv.set_data(t, tv); l_tr.set_data(t, tr)
 
-        xmin, xmax = max(0.0, t[-1] - 40.0), max(10.0, t[-1] + 1.0)
-        for ax in (ax_pos, ax_psi, ax_vel, ax_tau):
-            ax.set_xlim(xmin, xmax)
-            ax.relim()
-            ax.autoscale_view(scalex=False, scaley=True)
+        # Keep full history from t = 0; only expand right edge if run exceeds t_window
+        if t[-1] > t_window:
+            xmax = t[-1] + 5.0
+            for ax in (ax_pos, ax_psi, ax_vel, ax_tau):
+                ax.set_xlim(0.0, xmax)
         return (l_ex, l_ey, l_psi, l_su, l_sv, l_sr, l_tu, l_tv, l_tr)
 
     _ani = animation.FuncAnimation(fig, update, interval=80, blit=False, cache_frame_data=False)

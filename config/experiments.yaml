@@ -3,11 +3,11 @@
 # (P4 -> P1), y towards P3, z up. Lengths in m, angles in rad unless the key says _deg.
 
 pool:
-  # corners measured in the NED odom frame of camera .202 (0352)
-  corners_odom: [[-1.9976, -1.8957], [4.3587, -1.4589], [4.4813, 4.6250], [-1.7333, 4.8221]]
-  frame: {origin: [-1.9976, -1.8957], yaw_deg: 1.057}       # NED pool frame in odom
-  camera_area: [0.388, 6.363, 0.319, 6.400]                 # area visible to camera .202 (inside the walls)
-  arena: [0.687, 6.065, 0.623, 6.096]                       # workspace = 90 % of that area, centred: xmin, xmax, ymin, ymax
+  # original pool corners in the NED odom frame (y_ned = -y_enu from camera .204)
+  corners_odom: [[2.2248, 4.6310], [2.3348, -1.4320], [-4.3201, -1.8269], [-4.6942, 4.4201]]   # P1, P2, P3, P4
+  frame: {origin: [-4.3201, -1.8269], yaw_deg: 2.586}       # NED pool frame in odom (origin P3, +x -> P2, +y -> P4)
+  camera_area: [0.09, 6.76, 0.10, 6.16]                     # area visible to the camera (inside the walls)
+  arena: [0.263, 6.587, 0.257, 6.008]                       # workspace = 90 % of that area, centred: xmin, xmax, ymin, ymax
   wall_stop: 0.45                                           # the open-loop test stops if the centre gets closer [m]
 
 topics:
@@ -41,7 +41,7 @@ experiments:
   # open-loop test of the flat map: figure eight, the forces of the flat output are applied at 30 Hz without feedback
   openloop:
     type: openloop
-    center: [3.376, 3.360]
+    center: [3.425, 3.132]
     Ax: 2.2
     Ay: 1.6
     period: 80.0        # one lap at cruise [s]
@@ -82,7 +82,7 @@ experiments:
     type: sta
     tag: T1
     shape: circle
-    center: [3.376, 3.360]
+    center: [3.425, 3.132]
     Ax: 2.26314
     Ay: 2.17305
     period: 85.0
@@ -94,7 +94,7 @@ experiments:
     type: sta
     tag: T2
     shape: figure8
-    center: [3.376, 3.360]
+    center: [3.425, 3.132]
     Ax: 2.26314
     Ay: 2.17305
     period: 115.0
@@ -104,7 +104,7 @@ experiments:
     type: sta
     tag: T3
     shape: lissajous
-    center: [3.376, 3.360]
+    center: [3.425, 3.132]
     Ax: 2.26314
     Ay: 2.17305
     period: 200.0
