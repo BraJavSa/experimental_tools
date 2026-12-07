@@ -154,6 +154,7 @@ class OdomTf(Node):
         self.create_subscription(Odometry, self.get_parameter('odom').value, self._odom_cb, 10)
         self.create_subscription(Odometry, self.get_parameter('reference').value, self._ref_cb, 10)
         self._publish(self.pool_pub, self.pool_markers)
+        self.create_timer(2.0, lambda: self._publish(self.pool_pub, self.pool_markers))
 
     def _publish(self, pub, markers):
         stamp = self.get_clock().now().to_msg()
