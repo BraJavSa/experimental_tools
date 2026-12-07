@@ -70,39 +70,40 @@ def _build_pladypos_markers(frame_id, ns, alpha=1.0, is_ref=False):
         m.color = ColorRGBA(r=float(rgba[0]), g=float(rgba[1]), b=float(rgba[2]), a=float(rgba[3]))
         markers.append(m)
 
-    # 1. Carbon-fiber round hull bowl + main body
-    add(Marker.CYLINDER, (0.0, 0.0, -0.025), (0.49, 0.49, 0.045), hull)
-    add(Marker.CYLINDER, (0.0, 0.0, -0.060), (0.37, 0.37, 0.032), hull)
-    add(Marker.CYLINDER, (0.0, 0.0, -0.082), (0.22, 0.22, 0.018), hull)
-    add(Marker.CYLINDER, (0.0, 0.0, 0.060), (0.53, 0.53, 0.130), hull)
-    add(Marker.CYLINDER, (0.0, 0.0, 0.145), (0.49, 0.49, 0.045), hull)
+    # FRD body coordinates (+x forward, +y right, +z down into water)
+    # 1. Carbon-fiber round hull bowl (underwater +z) + main body (above water -z)
+    add(Marker.CYLINDER, (0.0, 0.0, 0.025), (0.49, 0.49, 0.045), hull)
+    add(Marker.CYLINDER, (0.0, 0.0, 0.060), (0.37, 0.37, 0.032), hull)
+    add(Marker.CYLINDER, (0.0, 0.0, 0.082), (0.22, 0.22, 0.018), hull)
+    add(Marker.CYLINDER, (0.0, 0.0, -0.060), (0.53, 0.53, 0.130), hull)
+    add(Marker.CYLINDER, (0.0, 0.0, -0.145), (0.49, 0.49, 0.045), hull)
 
-    # 2. Top hatch ring + translucent blue acrylic cover
-    add(Marker.CYLINDER, (0.0, 0.0, 0.172), (0.476, 0.476, 0.014), alu)
-    add(Marker.CYLINDER, (0.0, 0.0, 0.178), (0.420, 0.420, 0.012), glass)
+    # 2. Top hatch ring + translucent blue acrylic cover (-z = up)
+    add(Marker.CYLINDER, (0.0, 0.0, -0.172), (0.476, 0.476, 0.014), alu)
+    add(Marker.CYLINDER, (0.0, 0.0, -0.178), (0.420, 0.420, 0.012), glass)
 
     # 3. Brushed-aluminum X-frame deck plates (upper + lower rings & crossed arms)
-    for z in (0.098, 0.042):
+    for z in (-0.098, -0.042):
         add(Marker.CYLINDER, (0.0, 0.0, z), (0.59, 0.59, 0.012), alu)
         add(Marker.CUBE, (0.0, 0.0, z), (0.92, 0.12, 0.012), alu, (0.0, 0.0, math.pi / 4.0))
         add(Marker.CUBE, (0.0, 0.0, z), (0.92, 0.12, 0.012), alu, (0.0, 0.0, -math.pi / 4.0))
 
-    # 4. Front (+x) bow sensor bar with cyan visor + port (red) / starboard (green) nav lights
-    add(Marker.CUBE, (0.275, 0.0, 0.145), (0.075, 0.24, 0.075), alu)
-    add(Marker.CUBE, (0.314, 0.0, 0.145), (0.010, 0.20, 0.042), dark)
-    add(Marker.CUBE, (0.320, 0.0, 0.145), (0.004, 0.14, 0.014), cyan)
-    add(Marker.SPHERE, (0.275, 0.125, 0.165), (0.036, 0.036, 0.036), red)
-    add(Marker.SPHERE, (0.275, -0.125, 0.165), (0.036, 0.036, 0.036), green)
+    # 4. Front (+x) bow sensor bar with cyan visor + port (red, -y) / starboard (green, +y) nav lights
+    add(Marker.CUBE, (0.275, 0.0, -0.145), (0.075, 0.24, 0.075), alu)
+    add(Marker.CUBE, (0.314, 0.0, -0.145), (0.010, 0.20, 0.042), dark)
+    add(Marker.CUBE, (0.320, 0.0, -0.145), (0.004, 0.14, 0.014), cyan)
+    add(Marker.SPHERE, (0.275, -0.125, -0.165), (0.036, 0.036, 0.036), red)
+    add(Marker.SPHERE, (0.275, 0.125, -0.165), (0.036, 0.036, 0.036), green)
 
-    # 5. Four orange corner float pods + T200 thrusters in X-configuration
-    for x, y, yaw_deg in ((0.325, -0.325, 45.0), (0.325, 0.325, -45.0), (-0.325, -0.325, 135.0), (-0.325, 0.325, -135.0)):
+    # 5. Four orange corner float pods + T200 thrusters (+z = underwater) in FRD X-configuration
+    for x, y, yaw_deg in ((0.325, 0.325, -45.0), (0.325, -0.325, 45.0), (-0.325, 0.325, -135.0), (-0.325, -0.325, 135.0)):
         yaw = math.radians(yaw_deg)
-        add(Marker.CYLINDER, (x, y, 0.045), (0.136, 0.136, 0.125), accent)
-        add(Marker.CYLINDER, (x, y, 0.112), (0.140, 0.140, 0.012), alu)
-        add(Marker.CYLINDER, (x, y, -0.022), (0.132, 0.132, 0.016), alu)
-        add(Marker.CYLINDER, (x, y, -0.055), (0.032, 0.032, 0.055), alu)
-        add(Marker.CYLINDER, (x, y, -0.105), (0.096, 0.096, 0.105), dark, (0.0, math.pi / 2.0, yaw))
-        add(Marker.CYLINDER, (x, y, -0.105), (0.056, 0.056, 0.114), blue, (0.0, math.pi / 2.0, yaw))
+        add(Marker.CYLINDER, (x, y, -0.045), (0.136, 0.136, 0.125), accent)
+        add(Marker.CYLINDER, (x, y, -0.112), (0.140, 0.140, 0.012), alu)
+        add(Marker.CYLINDER, (x, y, 0.022), (0.132, 0.132, 0.016), alu)
+        add(Marker.CYLINDER, (x, y, 0.055), (0.032, 0.032, 0.055), alu)
+        add(Marker.CYLINDER, (x, y, 0.105), (0.096, 0.096, 0.105), dark, (0.0, math.pi / 2.0, yaw))
+        add(Marker.CYLINDER, (x, y, 0.105), (0.056, 0.056, 0.114), blue, (0.0, math.pi / 2.0, yaw))
 
     return markers
 
