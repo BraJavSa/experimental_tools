@@ -1,7 +1,8 @@
 // flat_core: the planner (QP in the safe corridor) and the tracking loop (FMPC + flatness-based observer +
 // event-triggered replanning + online heading adjustment) of full_actuated_flatness_planning, driven by MEASUREMENTS.
 //
-// It is the loop of src/closed_loop_sim.cpp of that repository with the same default options (cases 1-3), without the
+// It is the loop of src/closed_loop_sim.cpp of that repository with the same default options (cases 1-3 and the point of
+// interest of case 7), without the
 // simulated plant: every control period the caller gives the measured pose and velocity, and receives the thrusts.
 //
 // It is built as a shared library with a plain C interface (loaded from Python with ctypes), because the CasADi pip
@@ -32,6 +33,7 @@ struct Opt {   // defaults of closed_loop_sim (cases 1-3)
   int psiadj = 1, pdist = 0;
   double rr = 0.50, margin = 0.15;
   double hold_after = 15.0;                                // the experiment ends this long after the end of the plan [s]
+  int poi = 0; double poi_x = 0.0, poi_y = 0.0;            // heading looks at a fixed point (closed_loop_sim --poi x,y)
 };
 
 struct PsiRef {   // heading reference sampled at 30 Hz (same as closed_loop_sim)
@@ -47,7 +49,26 @@ struct PsiRef {   // heading reference sampled at 30 Hz (same as closed_loop_sim
 
 // heading of the velocity of the plan with analytic derivatives, held where |v| < 0.04 m/s, joined to the current
 // heading reference by a quintic transition of blendT seconds (closed_loop_sim, 'rumbo' mode)
-PsiRef build_psi(const Plan& A, double ts, double psi_now, double blendT) {
+// point of interest (closed_loop_sim --poi): psi = atan2(poi - p(t)) along the plan (goal after its end), unwrapped,
+// blended from the current heading; derivatives by finite differences
+PsiRef build_psi_poi(const Plan& A, double ts, double psi_now, double blendT, double px, double py) {
+  PsiRef R; R.t0 = ts; const double dt = R.dt; double tend = A.t0 + A.total() + 25.0;
+  int n = int((tend - ts) / dt) + 2; R.s.assign(n, psi_now); R.d1.assign(n, 0.0); R.d2.assign(n, 0.0);
+  for (int i = 0; i < n; ++i) {
+    double tt = ts + i * dt - A.t0; Vec2 p = tt >= A.total() ? A.eval(A.total(), 0) : A.eval(std::max(0.0, tt), 0);
+    double h = std::atan2(py - p[1], px - p[0]);
+    if (i == 0) h += 2 * M_PI * std::round((psi_now - h) / (2 * M_PI)); else { double d = h - R.s[i - 1]; h = R.s[i - 1] + (d - 2 * M_PI * std::round(d / (2 * M_PI))); }
+    R.s[i] = h;
+  }
+  const double d0 = psi_now - R.s[0];
+  for (int i = 0; i < n; ++i) { double x = std::min(1.0, i * dt / blendT); double sm = x * x * x * (10 - 15 * x + 6 * x * x); R.s[i] += d0 * (1 - sm); }
+  for (int i = 0; i < n; ++i) { int a = std::max(0, i - 1), b = std::min(n - 1, i + 1); R.d1[i] = (R.s[b] - R.s[a]) / ((b - a) * dt); }
+  for (int i = 0; i < n; ++i) { int a = std::max(0, i - 1), b = std::min(n - 1, i + 1); R.d2[i] = (R.d1[b] - R.d1[a]) / ((b - a) * dt); }
+  return R;
+}
+
+PsiRef build_psi(const Plan& A, double ts, double psi_now, double blendT, const Opt& o) {
+  if (o.poi) return build_psi_poi(A, ts, psi_now, blendT, o.poi_x, o.poi_y);
   PsiRef R; R.t0 = ts; const double dt = R.dt; double tend = A.t0 + A.total() + 25.0;
   int n = int((tend - ts) / dt) + 2; R.s.assign(n, psi_now); R.d1.assign(n, 0.0); R.d2.assign(n, 0.0);
   std::vector<double> h(n, 0.0), hr(n, 0.0), hrd(n, 0.0); std::vector<char> ok(n, 0); int j0 = -1;
@@ -120,6 +141,7 @@ int fc_set(void* h, const char* key, double v) {
   else if (k == "l1") o.l1 = v; else if (k == "l2") o.l2 = v; else if (k == "chi_max") o.chi_max = v;
   else if (k == "psi_chimax") o.psi_chimax = v; else if (k == "vnom") o.vnom = v; else if (k == "psiadj") o.psiadj = int(v);
   else if (k == "rr") o.rr = v; else if (k == "margin") o.margin = v; else if (k == "hold_after") o.hold_after = v;
+  else if (k == "poi") o.poi = int(v); else if (k == "poi_x") o.poi_x = v; else if (k == "poi_y") o.poi_y = v;
   else return 0;
   return 1;
 }
@@ -143,7 +165,7 @@ int fc_start(void* h, double x, double y, double psi, double* info) {
   SolveInfo i0 = c->pl->plan_initial(s0, 0.0, c->A);
   info[0] = i0.ok ? c->A.total() : 0.0; info[1] = i0.ms_total; info[2] = i0.t_scale;
   if (!i0.ok) { c->msg = "initial plan failed: " + i0.msg; return 0; }
-  c->psi_meas = psi; c->psi = build_psi(c->A, 0.0, psi, 8.0);
+  c->psi_meas = psi; c->psi = build_psi(c->A, 0.0, psi, 8.0, o);
   c->started = true; c->plan_version = 1; c->msg = "ok";
   return 1;
 }
@@ -153,7 +175,7 @@ int fc_start(void* h, double x, double y, double psi, double* info) {
 // out (FC_NOUT = 40):
 //  0-2 sigma_ref (x, y, psi)   3-5 dsigma_ref   6-8 ddsigma_ref   9-10 jerk_ref (x, y)
 //  11-13 tau_ff (planned forces)   14-16 tau applied (after allocation and thrust curve)   17-20 thrust f1..f4 [N]
-//  21-24 command mu1..mu4 (thruster order RF, LF, RB, LB)   25-27 d_hat (body)   28 mpc ms   29 mpc ok
+//  21-24 command mu1..mu4 (thruster order RF, LF, RB, LB of the vehicle, FRD)   25-27 d_hat (body)   28 mpc ms   29 mpc ok
 //  30 replan (0 none, 1 accepted, -1 failed, 2 skipped)   31 replan ms   32 deviation [m]   33 plan swapped now
 //  34 exact allocation   35 psi (unwrapped measured)   36 heading offset psi_dl   37 done (1 after plan end + hold_after)
 //  38 plan version   39 plan end time [s]
@@ -189,7 +211,7 @@ int fc_step(void* h, double t, const double* meas, double* out) {
       if (!o.pdist) dist = {0, 0, 0};
       Plan Pnew; SolveInfo si = c->pl->plan(sp, A.wp[kc], ta_, &A, T, Pnew, 8, dist);
       out[31] = si.ms_total;
-      if (si.ok) { c->Pn = Pnew; c->Pn.t0 = ta_; c->pend = true; c->t_act = ta_; c->psiN = build_psi(c->Pn, ta_, c->psi.eval(ta_, 0), 4.0); out[30] = 1; }
+      if (si.ok) { c->Pn = Pnew; c->Pn.t0 = ta_; c->pend = true; c->t_act = ta_; c->psiN = build_psi(c->Pn, ta_, c->psi.eval(ta_, 0), 4.0, o); out[30] = 1; }
       else { out[30] = -1; c->msg = "replan failed: " + si.msg; }
     }
   }
@@ -200,7 +222,7 @@ int fc_step(void* h, double t, const double* meas, double* out) {
   double psir = c->psi.eval(t, 0); const double rr_ = c->psi.eval(t, 1), rdr = c->psi.eval(t, 2);
   // ---- online heading adjustment (closed_loop_sim, --psiadj 1)
   double w_thr = 0.0;
-  if (o.psiadj) {
+  if (o.psiadj && !o.poi) {   // (closed_loop_sim: no online adjustment with a point of interest)
     const double dwx = c0 * c->dhat[0] - s0 * c->dhat[1], dwy = s0 * c->dhat[0] + c0 * c->dhat[1];
     auto chi_of = [&](double ps) {
       V3 nu_, nud_, tf; flat_map(PAR_A, ps, {rv[0], rv[1], rr_}, {ra[0], ra[1], rdr}, nu_, nud_, tf);
@@ -229,7 +251,7 @@ int fc_step(void* h, double t, const double* meas, double* out) {
     Vec2 p0 = ttk >= A.total() ? W.back() : A.eval(ttk, 0), v0 = A.eval(ttk, 1), a0 = A.eval(ttk, 2);
     R.s[k] = {p0[0], p0[1], c->psi.eval(tk, 0) + c->psi_dl}; R.ds[k] = {v0[0], v0[1], c->psi.eval(tk, 1)}; R.dds[k] = {a0[0], a0[1], c->psi.eval(tk, 2)};
     const double sp = ttk >= A.total() ? 0.0 : std::hypot(v0[0], v0[1]);
-    R.wpsi[k] = std::max(w_thr, std::min(1.0, (sp / o.vpsi) * (sp / o.vpsi)));
+    R.wpsi[k] = o.poi ? 1.0 : std::max(w_thr, std::min(1.0, (sp / o.vpsi) * (sp / o.vpsi)));
   }
   const V3 sig{eta[0], eta[1], eta[2]}, dsig{meas[3], meas[4], meas[5]};
   usvmpc::Result mr = c->mpc->solve(R, sig, dsig, c->dhat);
@@ -250,7 +272,11 @@ int fc_step(void* h, double t, const double* meas, double* out) {
   // ---- outputs
   const double o_[] = {rp[0], rp[1], psir, rv[0], rv[1], rr_, ra[0], ra[1], rdr, rj[0], rj[1], tau_ff[0], tau_ff[1], tau_ff[2], tr[0], tr[1], tr[2]};
   std::copy(std::begin(o_), std::end(o_), out);
-  for (int i = 0; i < 4; ++i) { out[17 + i] = fr[i]; out[21 + i] = mu[i]; }
+  // Alloc (usv_model.hpp) places the thrusters in FLU axes (+y left); the pool frame and the vehicle are NED / FRD
+  // (+y right), so its thrusters 0..3 are LF, RF, LB, RB of the vehicle: reorder to RF, LF, RB, LB
+  // (with the order of Alloc the sway force and the yaw torque change sign and the vehicle spins).
+  static constexpr int FRD_ORDER[4] = {1, 0, 3, 2};
+  for (int i = 0; i < 4; ++i) { out[17 + i] = fr[FRD_ORDER[i]]; out[21 + i] = mu[FRD_ORDER[i]]; }
   for (int i = 0; i < 3; ++i) out[25 + i] = c->dhat[i];
   out[28] = mr.ms; out[29] = mr.ok; out[34] = exact; out[35] = eta[2]; out[36] = c->psi_dl;
   const double t_end = A.t0 + A.total();

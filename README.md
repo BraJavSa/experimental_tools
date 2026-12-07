@@ -15,7 +15,7 @@ git clone https://github.com/BraJavSa/experimental_tools
 cd ~/ros2_ws && colcon build --packages-select pladypos experimental_tools && source install/setup.bash
 ```
 
-For the flatness planning experiments (`sc1`–`sc3`), also install CasADi (`pip install --user casadi`, add
+For the flatness planning experiments (`sc1`–`sc4`), also install CasADi (`pip install --user casadi`, add
 `--break-system-packages` on Ubuntu 24.04) and place `full_actuated_flatness_planning` in `~/ros2_ws/src` before
 building. Without them the package still builds cleanly with `openloop` and `t1`–`t3` available.
 
@@ -30,14 +30,19 @@ passive Super-Twisting SMC (`sta_experiment.py`) is in
 | `openloop` | figure eight; the flat-output forces are applied at 30 Hz without a controller |
 | `sc1` | planning and tracking without obstacles |
 | `sc2` | sc1 with five virtual obstacles |
-| `sc3` | sc2 with pushes at random instants |
+| `sc3` | sc2 with pushes at random instants (the operator pushes the vehicle) |
+| `sc4` | sc2 with the heading looking at a fixed point (paper case 7; middle of the left edge of the workspace) |
 | `t1` | Super-Twisting SMC (`smc_full_actuated` T1): circle with oscillating heading (150 s) |
 | `t2` | Super-Twisting SMC (`smc_full_actuated` T2): figure eight with one slow heading turn (200 s) |
 | `t3` | Super-Twisting SMC (`smc_full_actuated` T3): Lissajous 2:3 with oscillating heading (360 s) |
 
 Everything is defined in `config/experiments.yaml`. Coordinates are in the pool frame: origin at corner P4, with x
 along the bottom wall. The workspace covers 90 % of the area seen by the camera. The scenario of the paper is mapped
-onto that workspace; the obstacles keep their sizes. They are virtual: the planner avoids them, and they are added to the video in
+onto that workspace; the pool holds four of the five obstacles of the paper, at 70 % of their size (with the five, two
+enlarged obstacles overlap and there is no corridor), and the plans run at 0.20-0.25 m/s. The planner and the controller of `sc1`–`sc4` use the model of
+the vehicle (`pladypos/model_identification`, thrust $k\mu|\mu|$): `flat_core` is built with `-DUSV_PLADYPOS_POOL`,
+which selects it in `full_actuated_flatness_planning/src/usv_model.hpp` (the simulations of that repository keep
+their model). They are virtual: the planner avoids them, and they are added to the video in
 post-production. Their positions are in the CSV `case_<n>_obstacles.csv`.
 
 ## In the pool

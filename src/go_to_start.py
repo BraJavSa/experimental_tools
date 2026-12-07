@@ -5,7 +5,7 @@ Inverse dynamics (the flat map evaluated at the measured state) with a PD + slow
 reference: tau = Psi_tau(sigma, dsigma, a_ref + Kd (dsigma_ref - dsigma) + Kp (sigma_ref - sigma) + Ki int e).
 When the error stays below the tolerance it prints IN POSITION: then stop it (Ctrl+C) and launch the experiment.
 
-  ros2 launch experimental_tools go_to_start.launch.py experiment:=sc1      (openloop | sc1 | sc2 | sc3)
+  ros2 launch experimental_tools go_to_start.launch.py experiment:=sc1      (openloop | sc1 | sc2 | sc3 | sc4)
 """
 import math
 import time

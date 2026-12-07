@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flatness-based planning and tracking in the pool (sc1, sc2, sc3).
+"""Flatness-based planning and tracking in the pool (sc1-sc4).
 
 The planner (minimum-jerk QP in the safe corridor of the virtual obstacles) and the tracking loop (FMPC, flatness-based
 observer, event-triggered replanning, online heading adjustment) are those of full_actuated_flatness_planning
@@ -42,11 +42,17 @@ class FlatExperiment(Node):
         self.out = Path(out) if out else usv.results_dir(self.cfg, self.name)
         self.out.mkdir(parents=True, exist_ok=True)
         self.opt = dict(self.cfg.get('flat_options', {}))
+        self.opt.update(self.exp.get('flat_options', {}))      # options of this experiment
+        self.poi = self.exp.get('poi')                          # heading looks at this point (x, y) of the pool frame
+        if self.poi:
+            self.opt.update(poi=1, poi_x=self.poi[0], poi_y=self.poi[1])
         self.core = usv.FlatCore(self.exp, self.cfg['pool']['arena'], self.opt)
         self.io = IO(self, self.cfg, COLUMNS)
         self.io.add_pool(self.cfg['pool']['arena'])
         self.io.add_obstacles(self.exp, inflate=self.opt.get('rr', 0.5) + self.opt.get('margin', 0.15))
         self.io.add_points('waypoints', self.exp['waypoints'], (0.1, 0.6, 0.2, 1.0))
+        if self.poi:
+            self.io.add_points('point_of_interest', [self.poi], (0.9, 0.1, 0.6, 1.0), size=0.20)
         self.io.publish_markers()
         self.create_timer(1.0, self.io.publish_markers)
         self.dt = 1.0 / 30.0
@@ -155,6 +161,11 @@ class FlatExperiment(Node):
                 ('replan_mean_ms', float(np.mean(ms)) if ms else 0.0), ('replan_max_ms', float(np.max(ms)) if ms else 0.0),
                 ('dev_max_m', float(np.max(R[:, 38]))), ('track_err_max_m', float(np.max(err))),
                 ('hull_min_m', clear - self.opt.get('rr', 0.5) if math.isfinite(clear) else 0.0), ('t_end_s', float(R[-1, 0]))]
+        if self.poi:   # pointing error after the initial turn (first 10 s excluded), as closed_loop_sim
+            m = R[:, 0] >= 10.0
+            e = np.abs((np.arctan2(self.poi[1] - R[m, 2], self.poi[0] - R[m, 1]) - R[m, 3] + np.pi) % (2 * np.pi) - np.pi)
+            if e.size:
+                summ += [('poi_err_mean_deg', float(np.degrees(e.mean()))), ('poi_err_max_deg', float(np.degrees(e.max())))]
         write_csv(f'{p}_summary.csv', ['key', 'value'], summ)
         self.get_logger().info(f'saved {len(self.rows)} samples in {self.out}')
         self.rows = []
