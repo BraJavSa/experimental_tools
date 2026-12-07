@@ -87,10 +87,10 @@ dynamics, guaranteeing passivity and preventing negative effective damping / run
   $\kappa (T_{\max} - T_{\min})$ (`kappa = 0.90`) and pauses $w$ integration while saturated.
 
 ### Tuned Parameters (`config/experiments.yaml`)
-- `lam`: `[0.48, 0.44, 0.65]`
-- `k1`: `[0.16, 0.14, 0.25]`
-- `k2`: `[0.040, 0.035, 0.065]`
-- `w_max`: `[0.25, 0.25, 0.60]`
+- `lam`: `[0.55, 0.50, 1.00]`
+- `k1`: `[0.16, 0.14, 0.45]`
+- `k2`: `[0.045, 0.040, 0.15]`
+- `w_max`: `[0.25, 0.25, 0.80]`
 - `phi_s`: `0.09`, `kappa`: `0.90`, `tau_alpha`: `0.22`
 - Trajectories (camera `.202`, centered at `[3.376, 3.360]`): `t1` (circle, 85 s), `t2` (figure-8, 115 s), `t3`
   (Lissajous 2:3, 200 s).

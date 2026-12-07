@@ -182,7 +182,12 @@ class OdomTf(Node):
         t.child_frame_id = child
         p = m.pose.pose.position
         t.transform.translation.x, t.transform.translation.y = p.x, p.y
-        t.transform.rotation = m.pose.pose.orientation
+        # Keep the surface vessel level on the water plane (ignore uncalibrated IMU roll/pitch in RViz)
+        yaw = usv.yaw_of(m.pose.pose.orientation)
+        t.transform.rotation.x = 0.0
+        t.transform.rotation.y = 0.0
+        t.transform.rotation.z = math.sin(0.5 * yaw)
+        t.transform.rotation.w = math.cos(0.5 * yaw)
         self.tf.sendTransform(t)
 
 

@@ -369,10 +369,10 @@ class STAController:
 
     def __init__(self, opt=None):
         opt = opt or {}
-        self.lam = np.asarray(opt.get('lam', [0.48, 0.44, 0.65]), dtype=float)
-        self.k1 = np.asarray(opt.get('k1', [0.16, 0.14, 0.25]), dtype=float)
-        self.k2 = np.asarray(opt.get('k2', [0.040, 0.035, 0.065]), dtype=float)
-        self.w_max = np.asarray(opt.get('w_max', [0.25, 0.25, 0.60]), dtype=float)
+        self.lam = np.asarray(opt.get('lam', [0.55, 0.50, 1.00]), dtype=float)
+        self.k1 = np.asarray(opt.get('k1', [0.16, 0.14, 0.45]), dtype=float)
+        self.k2 = np.asarray(opt.get('k2', [0.045, 0.040, 0.15]), dtype=float)
+        self.w_max = np.asarray(opt.get('w_max', [0.25, 0.25, 0.80]), dtype=float)
         self.phi_s = float(opt.get('phi_s', 0.09))
         self.kappa = float(opt.get('kappa', 0.90))
         self.tau_alpha = float(opt.get('tau_alpha', 0.22))
