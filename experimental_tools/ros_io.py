@@ -76,11 +76,13 @@ class IO:
         m.header.stamp = self.node.get_clock().now().to_msg()
         m.header.frame_id = 'odom'
         m.child_frame_id = 'reference'
-        m.pose.pose.position.x, m.pose.pose.position.y = xo, yo
-        m.pose.pose.orientation.w, m.pose.pose.orientation.z = _quat(po)
+        m.pose.pose.position.x, m.pose.pose.position.y = float(xo), float(yo)
+        qw, qz = _quat(po)
+        m.pose.pose.orientation.w, m.pose.pose.orientation.z = float(qw), float(qz)
         c, s = math.cos(po), math.sin(po)
-        m.twist.twist.linear.x, m.twist.twist.linear.y = c * vxo + s * vyo, -s * vxo + c * vyo   # body, as the odometry
-        m.twist.twist.angular.z = r
+        m.twist.twist.linear.x = float(c * vxo + s * vyo)
+        m.twist.twist.linear.y = float(-s * vxo + c * vyo)   # body, as the odometry
+        m.twist.twist.angular.z = float(r)
         self.ref_pub.publish(m)
 
     def data(self, row):
@@ -95,7 +97,8 @@ class IO:
         for x, y in xy:
             ps = PoseStamped()
             ps.header = m.header
-            ps.pose.position.x, ps.pose.position.y, _ = self.pf.to_odom(x, y)
+            xo, yo, _ = self.pf.to_odom(x, y)
+            ps.pose.position.x, ps.pose.position.y = float(xo), float(yo)
             ps.pose.orientation.w = 1.0
             m.poses.append(ps)
         self.plan_pub.publish(m)
@@ -104,22 +107,22 @@ class IO:
     def _marker(self, ns, mid, mtype, rgba, scale=(1.0, 1.0, 1.0)):
         m = Marker()
         m.header.frame_id = 'odom'
-        m.ns, m.id, m.type, m.action = ns, mid, mtype, Marker.ADD
-        m.color = ColorRGBA(r=rgba[0], g=rgba[1], b=rgba[2], a=rgba[3])
-        m.scale.x, m.scale.y, m.scale.z = scale
+        m.ns, m.id, m.type, m.action = ns, int(mid), mtype, Marker.ADD
+        m.color = ColorRGBA(r=float(rgba[0]), g=float(rgba[1]), b=float(rgba[2]), a=float(rgba[3]))
+        m.scale.x, m.scale.y, m.scale.z = float(scale[0]), float(scale[1]), float(scale[2])
         m.pose.orientation.w = 1.0
         return m
 
     def add_pool(self, arena):
-        m = self._marker('pool', 0, Marker.LINE_STRIP, (0.2, 0.4, 0.9, 1.0), (0.04, 0, 0))
+        m = self._marker('pool', 0, Marker.LINE_STRIP, (0.2, 0.4, 0.9, 1.0), (0.04, 0.0, 0.0))
         for x, y in self.cfg['pool']['corners_odom'] + [self.cfg['pool']['corners_odom'][0]]:
             m.points.append(Point(x=float(x), y=float(y), z=0.0))
         self.markers.markers.append(m)
-        m = self._marker('arena', 0, Marker.LINE_STRIP, (0.5, 0.5, 0.5, 0.8), (0.02, 0, 0))
+        m = self._marker('arena', 0, Marker.LINE_STRIP, (0.5, 0.5, 0.5, 0.8), (0.02, 0.0, 0.0))
         x0, x1, y0, y1 = arena
         for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)):
             xo, yo, _ = self.pf.to_odom(x, y)
-            m.points.append(Point(x=xo, y=yo, z=0.0))
+            m.points.append(Point(x=float(xo), y=float(yo), z=0.0))
         self.markers.markers.append(m)
 
     def add_obstacles(self, exp, inflate=0.0):
@@ -167,15 +170,16 @@ class IO:
     def add_pose(self, ns, x, y, psi, rgba):
         xo, yo, po = self.pf.to_odom(x, y, psi)
         m = self._marker(ns, 0, Marker.ARROW, rgba, (0.5, 0.06, 0.06))
-        m.pose.position.x, m.pose.position.y = xo, yo
-        m.pose.orientation.w, m.pose.orientation.z = _quat(po)
+        m.pose.position.x, m.pose.position.y = float(xo), float(yo)
+        qw, qz = _quat(po)
+        m.pose.orientation.w, m.pose.orientation.z = float(qw), float(qz)
         self.markers.markers.append(m)
 
     def add_line(self, ns, pts, rgba, width=0.02):
-        m = self._marker(ns, 0, Marker.LINE_STRIP, rgba, (width, 0, 0))
+        m = self._marker(ns, 0, Marker.LINE_STRIP, rgba, (float(width), 0.0, 0.0))
         for x, y in pts:
             xo, yo, _ = self.pf.to_odom(x, y)
-            m.points.append(Point(x=xo, y=yo, z=0.0))
+            m.points.append(Point(x=float(xo), y=float(yo), z=0.0))
         self.markers.markers.append(m)
 
     def publish_markers(self):

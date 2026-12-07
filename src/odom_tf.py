@@ -55,6 +55,7 @@ def _build_pladypos_markers(frame_id, ns, alpha=1.0, is_ref=False):
 
     def add(mtype, pos, scale, rgba, rpy=(0.0, 0.0, 0.0)):
         nonlocal mid
+        k = 0.92  # match measured 97 cm outer tip-to-tip diagonal
         m = Marker()
         m.header.frame_id = frame_id
         m.ns = ns
@@ -63,10 +64,10 @@ def _build_pladypos_markers(frame_id, ns, alpha=1.0, is_ref=False):
         m.type = mtype
         m.action = Marker.ADD
         m.frame_locked = True
-        m.pose.position.x, m.pose.position.y, m.pose.position.z = pos
+        m.pose.position.x, m.pose.position.y, m.pose.position.z = k * pos[0], k * pos[1], k * pos[2]
         qx, qy, qz, qw = _quat_rpy(*rpy)
         m.pose.orientation.x, m.pose.orientation.y, m.pose.orientation.z, m.pose.orientation.w = qx, qy, qz, qw
-        m.scale.x, m.scale.y, m.scale.z = scale
+        m.scale.x, m.scale.y, m.scale.z = k * scale[0], k * scale[1], k * scale[2]
         m.color = ColorRGBA(r=float(rgba[0]), g=float(rgba[1]), b=float(rgba[2]), a=float(rgba[3]))
         markers.append(m)
 
