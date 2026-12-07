@@ -19,7 +19,8 @@ T_MAX, T_MIN = 8.349216, -4.180447          # thrust at mu = +-1 [N]
 DEADZONE, THR_MIN = 0.01, 0.15               # |mu| < DEADZONE and |f| < THR_MIN give no thrust
 RPOS = dict(A=1e-06, K=500.0, B=2.069822, v=0.100673, C=1.383623, M=1e-05)
 RNEG = dict(A=-8.000065, K=-1e-05, B=3.501379, v=0.911514, C=0.961836, M=-1.0)
-THR = [(0.325, -0.325, 45.0), (0.325, 0.325, -45.0), (-0.325, -0.325, 135.0), (-0.325, 0.325, -135.0)]
+# FRD body frame (+x forward, +y right, +z down, +r clockwise): RF, LF, RB, LB
+THR = [(0.325, 0.325, -45.0), (0.325, -0.325, 45.0), (-0.325, 0.325, -135.0), (-0.325, -0.325, 135.0)]
 NAMES = ['RF', 'LF', 'RB', 'LB']
 B = np.array([[math.cos(math.radians(a)), math.sin(math.radians(a)),
                x * math.sin(math.radians(a)) - y * math.cos(math.radians(a))] for x, y, a in THR]).T
