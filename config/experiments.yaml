@@ -130,7 +130,8 @@ experiments:
 # vnom 0.25 m/s and chi_max 0.40 (instead of 0.37 / 0.70 of the simulations): with the identified model the planned
 # thrusts stay within |mu| <= ~0.6, the range of the identification (the model overpredicts the thrust above it)
 flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.40, vnom: 0.25, psi_chimax: 0.60, psiadj: 1,
-               rr: 0.50, margin: 0.15, hold_after: 15.0}
+               rr: 0.50, margin: 0.15, hold_after: 15.0,
+               qp: 2.0, qv: 1.0, rw: 1.5, qpsi: 0.6, l1: 2.0, l2: 1.0}
 
 # gains of the Super-Twisting SMC (passive Fossen/Slotine-Li form, tuned with Fossen EKF)
 sta_options: {lam: [0.55, 0.50, 1.00], k1: [0.16, 0.14, 0.45], k2: [0.045, 0.040, 0.15],
