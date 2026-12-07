@@ -289,3 +289,110 @@ def openloop_schedule(e, dt=1.0 / 30.0):
         MU[:, k] = [mu_from_thrust(v) for v in f]
         F[:, k] = [thrust_from_mu(m) for m in MU[:, k]]
     return t, S, dS, ddS, F, MU, TAU
+
+
+# ---------------------------------------------------------------- Super-Twisting SMC (smc_full_actuated: T1..T3)
+def sta_trajectory(exp, t):
+    """Analytic reference eta_d, deta_d, ddeta_d in the pool frame for STA-SMC experiments (T1, T2, T3)."""
+    cx, cy = float(exp['center'][0]), float(exp['center'][1])
+    Ax, Ay = float(exp['Ax']), float(exp['Ay'])
+    T = float(exp['period'])
+    w = 2.0 * math.pi / T
+    shape = str(exp['shape']).lower()
+
+    if shape == 'circle':                       # T1: circle, heading oscillating slowly
+        R = Ay
+        x = cx + R * math.cos(w * t)
+        dx = -R * w * math.sin(w * t)
+        ddx = -R * (w ** 2) * math.cos(w * t)
+        y = cy + R * math.sin(w * t)
+        dy = R * w * math.cos(w * t)
+        ddy = -R * (w ** 2) * math.sin(w * t)
+        Ap = float(exp.get('psi_amp', math.pi / 4.0))
+        wp = 2.0 * math.pi / float(exp.get('psi_period', 60.0))
+        p = Ap * math.sin(wp * t)
+        dp = Ap * wp * math.cos(wp * t)
+        ddp = -Ap * (wp ** 2) * math.sin(wp * t)
+    elif shape == 'figure8':                    # T2: figure eight, one slow heading turn per lap
+        x = cx + Ax * math.sin(w * t)
+        dx = Ax * w * math.cos(w * t)
+        ddx = -Ax * (w ** 2) * math.sin(w * t)
+        y = cy + Ay * math.sin(2.0 * w * t)
+        dy = 2.0 * Ay * w * math.cos(2.0 * w * t)
+        ddy = -4.0 * Ay * (w ** 2) * math.sin(2.0 * w * t)
+        p, dp, ddp = w * t, w, 0.0
+    elif shape == 'lissajous':                  # T3: Lissajous 2:3, heading oscillating slowly
+        x = cx + Ax * math.sin(2.0 * w * t)
+        dx = 2.0 * Ax * w * math.cos(2.0 * w * t)
+        ddx = -4.0 * Ax * (w ** 2) * math.sin(2.0 * w * t)
+        y = cy + Ay * math.sin(3.0 * w * t)
+        dy = 3.0 * Ay * w * math.cos(3.0 * w * t)
+        ddy = -9.0 * Ay * (w ** 2) * math.sin(3.0 * w * t)
+        Ap = float(exp.get('psi_amp', math.pi / 3.0))
+        p = Ap * math.sin(w * t)
+        dp = Ap * w * math.cos(w * t)
+        ddp = -Ap * (w ** 2) * math.sin(w * t)
+    else:
+        raise ValueError(f'unknown STA trajectory shape: {shape}')
+
+    return (np.array([x, y, p], dtype=float),
+            np.array([dx, dy, dp], dtype=float),
+            np.array([ddx, ddy, ddp], dtype=float))
+
+
+def sta_start_pose(exp):
+    """Start pose (x, y, psi) in the pool frame for an STA experiment: eta_d(0) + start_offset."""
+    eta0, _, _ = sta_trajectory(exp, 0.0)
+    off = exp.get('start_offset', [0.0, 0.0, 0.0])
+    return float(eta0[0] + off[0]), float(eta0[1] + off[1]), wrap(float(eta0[2] + off[2]))
+
+
+class STAController:
+    """Super-Twisting Sliding Mode Controller (one surface per DOF in the body frame).
+
+    e = eta_d - eta (heading wrapped),  eps = J^T e,  nu_d = J^T deta_d + Lambda eps,  s = nu - nu_d
+    gamma = dnu_d - K1 |s|^(1/2) sgn(s) + w,   dw = -K2 sgn(s),   tau = M gamma + C(nu) nu + D(nu) nu
+    """
+
+    def __init__(self, opt=None):
+        opt = opt or {}
+        self.lam = np.asarray(opt.get('lam', [0.4, 0.4, 0.5]), dtype=float)
+        self.k1 = np.asarray(opt.get('k1', [0.3, 0.3, 0.3]), dtype=float)
+        self.k2 = np.asarray(opt.get('k2', [0.185, 0.185, 0.185]), dtype=float)
+        self.w_max = np.asarray(opt.get('w_max', [0.5, 0.5, 1.5]), dtype=float)
+        self.w = np.zeros(3, dtype=float)
+
+    def reset(self):
+        self.w[:] = 0.0
+
+    def step(self, eta, nu, eta_d, deta_d, ddeta_d, dt):
+        """Compute one control step. Returns mu (4,), f_actual (4,), tau_actual (3,), e (3,), s (3,), w_used (3,)."""
+        eta = np.asarray(eta, dtype=float)
+        nu = np.asarray(nu, dtype=float)
+        e = np.asarray(eta_d, dtype=float) - eta
+        e[2] = wrap(e[2])
+
+        c, sp = math.cos(eta[2]), math.sin(eta[2])
+        J = np.array([[c, -sp, 0.0], [sp, c, 0.0], [0.0, 0.0, 1.0]], dtype=float)
+        Jt = J.T
+        r = nu[2]
+        S = np.array([[0.0, -r, 0.0], [r, 0.0, 0.0], [0.0, 0.0, 0.0]], dtype=float)
+
+        eps = Jt @ e
+        nud = Jt @ deta_d + self.lam * eps
+        s = nu - nud
+        edot = deta_d - J @ nu
+        epsdot = Jt @ edot - S @ eps
+        dnud = Jt @ ddeta_d - S @ (Jt @ deta_d) + self.lam * epsdot
+
+        w_used = self.w.copy()
+        gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * np.sign(s)) + w_used
+        tau = M * gamma + damping(nu)
+
+        f_cmd, _ = allocate(tau)
+        mu = np.array([mu_from_thrust(v) for v in f_cmd], dtype=float)
+        f_actual = np.array([thrust_from_mu(m) for m in mu], dtype=float)
+        tau_actual = B @ f_actual
+
+        self.w = np.clip(self.w - self.k2 * np.sign(s) * dt, -self.w_max, self.w_max)
+        return mu, f_actual, tau_actual, e, s, w_used

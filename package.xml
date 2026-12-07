@@ -4,7 +4,8 @@
   <name>experimental_tools</name>
   <version>0.2.0</version>
   <description>Pool experiments with PlaDyPos: go to the start pose, open-loop flatness test, flatness-based planning and
-    tracking (sc1-sc3), on-board recording, replay and a simulated vehicle for tests on the PC.</description>
+    tracking (sc1-sc3), Super-Twisting SMC trajectory tracking (t1-t3), on-board recording, replay and a simulated
+    vehicle for tests on the PC.</description>
   <maintainer email="bsaldarriaga@inaut.unsj.edu.ar">Brayan Saldarriaga</maintainer>
   <license>BSD-3-Clause</license>
 

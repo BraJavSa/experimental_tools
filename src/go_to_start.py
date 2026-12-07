@@ -20,6 +20,8 @@ from experimental_tools.ros_io import IO, run
 def start_pose(exp):
     if exp['type'] == 'openloop':
         return exp['center'][0], exp['center'][1], math.atan2(2 * exp['Ay'], exp['Ax'])
+    if exp['type'] == 'sta':
+        return usv.sta_start_pose(exp)
     return exp['waypoints'][0][0], exp['waypoints'][0][1], exp.get('start_psi', 0.0)
 
 
@@ -45,6 +47,10 @@ class GoToStart(Node):
         if exp['type'] == 'flat':
             self.io.add_obstacles(exp)
             self.io.add_points('waypoints', exp['waypoints'], (0.1, 0.6, 0.2, 1.0))
+        elif exp['type'] == 'sta':
+            dur = float(exp.get('duration', exp['period']))
+            pts = [usv.sta_trajectory(exp, s)[0][:2] for s in np.linspace(0.0, dur, 241)]
+            self.io.add_line('reference', pts, (0.1, 0.1, 0.1, 0.9))
         self.io.publish_markers()
         self.ref0 = None
         self.Iw = np.zeros(2)

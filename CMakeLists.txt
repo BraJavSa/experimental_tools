@@ -40,6 +40,7 @@ install(PROGRAMS
   src/go_to_start.py
   src/openloop_8.py
   src/flat_experiment.py
+  src/sta_experiment.py
   src/usv_sim.py
   src/bag_to_csv.py
   src/odom_tf.py

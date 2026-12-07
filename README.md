@@ -5,13 +5,19 @@ experiments: it takes the vehicle to the start pose, runs the experiment, and re
 
 ## Install (on the vehicle and on the PC)
 
+For `openloop` and Super-Twisting SMC (`t1`–`t3`), only `pladypos` and `experimental_tools` are needed (no CasADi or
+planning repository required):
+
 ```bash
-pip install --user casadi            # Ubuntu 24.04: add --break-system-packages
-cd ~/ros2_ws/src && git clone https://github.com/BraJavSa/experimental_tools
-# full_actuated_flatness_planning must be in ~/ros2_ws/src as well (planner and FMPC, sc1-sc3)
-cd ~/ros2_ws && colcon build --packages-select experimental_tools && source install/setup.bash
+cd ~/ros2_ws/src
+git clone https://github.com/BraJavSa/pladypos
+git clone https://github.com/BraJavSa/experimental_tools
+cd ~/ros2_ws && colcon build --packages-select pladypos experimental_tools && source install/setup.bash
 ```
-Without CasADi or the planning repository the package still builds, but only `openloop` is available.
+
+For the flatness planning experiments (`sc1`–`sc3`), also install CasADi (`pip install --user casadi`, add
+`--break-system-packages` on Ubuntu 24.04) and place `full_actuated_flatness_planning` in `~/ros2_ws/src` before
+building. Without them the package still builds cleanly with `openloop` and `t1`–`t3` available.
 
 ## Experiments
 
@@ -21,6 +27,9 @@ Without CasADi or the planning repository the package still builds, but only `op
 | `sc1` | planning and tracking without obstacles |
 | `sc2` | sc1 with five virtual obstacles |
 | `sc3` | sc2 with pushes at random instants |
+| `t1` | Super-Twisting SMC (`smc_full_actuated` T1): circle with oscillating heading (150 s) |
+| `t2` | Super-Twisting SMC (`smc_full_actuated` T2): figure eight with one slow heading turn (200 s) |
+| `t3` | Super-Twisting SMC (`smc_full_actuated` T3): Lissajous 2:3 with oscillating heading (360 s) |
 
 Everything is defined in `config/experiments.yaml`. Coordinates are in the pool frame: origin at corner P4, with x
 along the bottom wall. The workspace covers 90 % of the area seen by the camera. The scenario of the paper is mapped
@@ -42,7 +51,8 @@ post-production. Their positions are in the CSV `case_<n>_obstacles.csv`.
    ```
    It ends by itself; Ctrl+C stops the thrusters. A single folder `~/experiments/sc2_<date>/` holds:
    - the CSVs, with the same files and columns as `closed_loop_sim` (`case_<n>_traj.csv`, ...; for `openloop` the
-     file is `openloop.csv`);
+     file is `openloop.csv`; for `t1`–`t3` the file is `traj_T1.csv`–`traj_T3.csv`, compatible with
+     `smc_full_actuated/tools/plot_sim.py`);
    - `bag/`, a rosbag with the odometry, IMU, thruster commands, reference, plan, markers and the data row of every
      period.
 4. On the PC, watch it live in RViz: `ros2 launch experimental_tools view.launch.py`. It shows the model of the real

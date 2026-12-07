@@ -1,6 +1,6 @@
 """Runs an experiment and records it on the vehicle (ROS_DOMAIN_ID 5).
 
-  ros2 launch experimental_tools experiment.launch.py experiment:=openloop    (openloop | sc1 | sc2 | sc3)
+  ros2 launch experimental_tools experiment.launch.py experiment:=t1    (openloop | sc1 | sc2 | sc3 | t1 | t2 | t3)
 
 Output: <output_dir>/<experiment>_<date>/ with the CSVs of the node and the rosbag (bag/) of the odometry, IMU,
 thruster commands, reference, plan, markers and the data row of every control period. The launch ends by itself
@@ -28,7 +28,8 @@ def setup(context):
     cfg = load(cfg_path)
     exp = cfg['experiments'][name]
     out = run_dir(cfg, name)
-    exe = 'openloop_8.py' if exp['type'] == 'openloop' else 'flat_experiment.py'
+    exe_by_type = {'openloop': 'openloop_8.py', 'flat': 'flat_experiment.py', 'sta': 'sta_experiment.py'}
+    exe = exe_by_type[exp['type']]
     node = Node(package='experimental_tools', executable=exe, name=name, output='screen', emulate_tty=True,
                 parameters=[{'experiment': name, 'config': cfg_path, 'out_dir': out}])
     tp = cfg['topics']
@@ -42,7 +43,7 @@ def setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('experiment', default_value='sc1', description='openloop | sc1 | sc2 | sc3'),
+        DeclareLaunchArgument('experiment', default_value='sc1', description='openloop | sc1 | sc2 | sc3 | t1 | t2 | t3'),
         DeclareLaunchArgument('config', default_value='', description='experiments.yaml (default: the installed one)'),
         DeclareLaunchArgument('record', default_value='true', description='record a rosbag on this machine'),
         DeclareLaunchArgument('domain_id', default_value='5'),
