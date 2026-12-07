@@ -116,6 +116,6 @@ experiments:
 flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, psi_chimax: 0.60, psiadj: 1,
                rr: 0.50, margin: 0.15, hold_after: 15.0}
 
-# gains of the Super-Twisting SMC (passive Fossen/Slotine-Li form, calibrated from real pool T1 data)
-sta_options: {lam: [0.45, 0.45, 0.65], k1: [0.22, 0.22, 0.35], k2: [0.04, 0.04, 0.08],
-              w_max: [0.25, 0.25, 0.60], phi_s: 0.04, kappa: 0.90}
+# gains of the Super-Twisting SMC (passive Fossen/Slotine-Li form, smoothed for real pool T1 data)
+sta_options: {lam: [0.40, 0.32, 0.60], k1: [0.18, 0.12, 0.30], k2: [0.035, 0.025, 0.07],
+              w_max: [0.25, 0.25, 0.60], phi_s: 0.08, kappa: 0.90, tau_alpha: 0.40}

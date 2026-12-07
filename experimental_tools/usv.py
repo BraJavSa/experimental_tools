@@ -369,16 +369,19 @@ class STAController:
 
     def __init__(self, opt=None):
         opt = opt or {}
-        self.lam = np.asarray(opt.get('lam', [0.45, 0.45, 0.65]), dtype=float)
-        self.k1 = np.asarray(opt.get('k1', [0.22, 0.22, 0.35]), dtype=float)
-        self.k2 = np.asarray(opt.get('k2', [0.04, 0.04, 0.08]), dtype=float)
+        self.lam = np.asarray(opt.get('lam', [0.40, 0.32, 0.60]), dtype=float)
+        self.k1 = np.asarray(opt.get('k1', [0.18, 0.12, 0.30]), dtype=float)
+        self.k2 = np.asarray(opt.get('k2', [0.035, 0.025, 0.07]), dtype=float)
         self.w_max = np.asarray(opt.get('w_max', [0.25, 0.25, 0.60]), dtype=float)
-        self.phi_s = float(opt.get('phi_s', 0.04))
+        self.phi_s = float(opt.get('phi_s', 0.08))
         self.kappa = float(opt.get('kappa', 0.90))
+        self.tau_alpha = float(opt.get('tau_alpha', 0.40))
         self.w = np.zeros(3, dtype=float)
+        self.tau_filt = None
 
     def reset(self):
         self.w[:] = 0.0
+        self.tau_filt = None
 
     def step(self, eta, nu, eta_d, deta_d, ddeta_d, dt):
         """Compute one control step. Returns mu (4,), f_actual (4,), tau_actual (3,), e (3,), s (3,), w_used (3,)."""
@@ -404,6 +407,13 @@ class STAController:
         w_used = self.w.copy()
         gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * sgn) + w_used
         tau = M * gamma + damping_passive(nu, nud)
+
+        # Gentle low-pass on generalized forces to suppress 0.6 Hz velocity-noise jitter
+        if 0.0 < self.tau_alpha < 1.0:
+            self.tau_filt = tau.copy() if self.tau_filt is None else (
+                (1.0 - self.tau_alpha) * self.tau_filt + self.tau_alpha * tau
+            )
+            tau = self.tau_filt.copy()
 
         # Proportional thrust-spread limiting preserves force direction under saturation
         f0 = BP @ tau
