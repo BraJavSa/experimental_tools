@@ -26,16 +26,16 @@ odom_abort: 3.0                                # and after this long the experim
 
 # go to the start pose: inverse dynamics + PD on a smooth straight-line reference
 go_to_start:
-  speed: 0.12           # cruise speed of the reference [m/s]
-  yaw_rate: 0.15        # turning rate of the reference [rad/s]
+  speed: 0.28           # cruise speed of the reference [m/s]
+  yaw_rate: 0.35        # turning rate of the reference [rad/s]
   wn: 0.6               # natural frequency of the position error [rad/s] (critically damped)
   wn_psi: 0.9           # natural frequency of the heading error [rad/s]
   ki: 0.05              # integral gain of the position error (slow, removes the basin drift)
-  kappa: 0.6            # fraction of the thrust range [Tmin, Tmax] that may be used
-  tol_pos: 0.05         # in position when the error is below tol_pos [m], tol_psi_deg and the speed below tol_vel
-  tol_psi_deg: 3.0
-  tol_vel: 0.02
-  settle: 3.0           # ... during settle [s]
+  kappa: 0.75           # fraction of the thrust range [Tmin, Tmax] that may be used
+  tol_pos: 0.08         # in position when the error is below tol_pos [m], tol_psi_deg and the speed below tol_vel
+  tol_psi_deg: 5.0
+  tol_vel: 0.04
+  settle: 2.0           # ... during settle [s]
 
 experiments:
   # open-loop test of the flat map: figure eight, the forces of the flat output are applied at 30 Hz without feedback
@@ -116,5 +116,6 @@ experiments:
 flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, psi_chimax: 0.60, psiadj: 1,
                rr: 0.50, margin: 0.15, hold_after: 15.0}
 
-# gains of the Super-Twisting SMC (smc_full_actuated/tools/sta_sim.py)
-sta_options: {lam: [0.4, 0.4, 0.5], k1: [0.3, 0.3, 0.3], k2: [0.185, 0.185, 0.185], w_max: [0.5, 0.5, 1.5]}
+# gains of the Super-Twisting SMC (calibrated from real pool T1 data for 300 ms camera velocity lag)
+sta_options: {lam: [0.40, 0.40, 0.50], k1: [0.20, 0.20, 0.28], k2: [0.04, 0.04, 0.06],
+              w_max: [0.25, 0.25, 0.60], phi_s: 0.04, kappa: 0.90}

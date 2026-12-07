@@ -353,14 +353,18 @@ class STAController:
 
     e = eta_d - eta (heading wrapped),  eps = J^T e,  nu_d = J^T deta_d + Lambda eps,  s = nu - nu_d
     gamma = dnu_d - K1 |s|^(1/2) sgn(s) + w,   dw = -K2 sgn(s),   tau = M gamma + C(nu) nu + D(nu) nu
+    Uses optional smooth boundary layer tanh(s / phi_s), proportional thrust scaling, and conditional anti-windup
+    for robustness against real-world camera velocity lag (~300 ms) and thruster dynamics.
     """
 
     def __init__(self, opt=None):
         opt = opt or {}
-        self.lam = np.asarray(opt.get('lam', [0.4, 0.4, 0.5]), dtype=float)
-        self.k1 = np.asarray(opt.get('k1', [0.3, 0.3, 0.3]), dtype=float)
-        self.k2 = np.asarray(opt.get('k2', [0.185, 0.185, 0.185]), dtype=float)
-        self.w_max = np.asarray(opt.get('w_max', [0.5, 0.5, 1.5]), dtype=float)
+        self.lam = np.asarray(opt.get('lam', [0.40, 0.40, 0.50]), dtype=float)
+        self.k1 = np.asarray(opt.get('k1', [0.20, 0.20, 0.28]), dtype=float)
+        self.k2 = np.asarray(opt.get('k2', [0.04, 0.04, 0.06]), dtype=float)
+        self.w_max = np.asarray(opt.get('w_max', [0.25, 0.25, 0.60]), dtype=float)
+        self.phi_s = float(opt.get('phi_s', 0.04))
+        self.kappa = float(opt.get('kappa', 0.90))
         self.w = np.zeros(3, dtype=float)
 
     def reset(self):
@@ -386,14 +390,26 @@ class STAController:
         epsdot = Jt @ edot - S @ eps
         dnud = Jt @ ddeta_d - S @ (Jt @ deta_d) + self.lam * epsdot
 
+        sgn = np.tanh(s / self.phi_s) if self.phi_s > 0.0 else np.sign(s)
         w_used = self.w.copy()
-        gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * np.sign(s)) + w_used
+        gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * sgn) + w_used
         tau = M * gamma + damping(nu)
 
-        f_cmd, _ = allocate(tau)
+        # Proportional thrust-spread limiting preserves force direction under saturation
+        f0 = BP @ tau
+        spread = float(f0.max() - f0.min())
+        lim = self.kappa * (T_MAX - T_MIN)
+        scaled = spread > lim
+        if scaled:
+            tau = tau * (lim / spread)
+
+        f_cmd, ok_alloc = allocate(tau)
         mu = np.array([mu_from_thrust(v) for v in f_cmd], dtype=float)
         f_actual = np.array([thrust_from_mu(m) for m in mu], dtype=float)
         tau_actual = B @ f_actual
 
-        self.w = np.clip(self.w - self.k2 * np.sign(s) * dt, -self.w_max, self.w_max)
+        # Conditional integration (anti-windup): pause w update when saturated
+        is_sat = scaled or (not ok_alloc) or bool(np.any(np.abs(mu) >= 0.98))
+        if not is_sat:
+            self.w = np.clip(self.w - self.k2 * sgn * dt, -self.w_max, self.w_max)
         return mu, f_actual, tau_actual, e, s, w_used
