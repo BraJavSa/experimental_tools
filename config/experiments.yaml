@@ -4,10 +4,10 @@
 
 pool:
   # corners measured in the NED odom frame of camera .202 (0352)
-  corners_odom: [[4.6636, 4.5948], [-2.1598, 4.8210], [-1.8613, -1.5102], [3.9325, -1.2533]]
-  frame: {origin: [-1.8613, -1.5102], yaw_deg: 0.320}       # NED pool frame in odom
-  camera_area: [0.000, 5.795, 0.225, 6.068]                 # area visible to camera .202 (inside the walls)
-  arena: [0.290, 5.505, 0.517, 5.776]                       # workspace = 90 % of that area, centred: xmin, xmax, ymin, ymax
+  corners_odom: [[-1.9976, -1.8957], [4.3587, -1.4589], [4.4813, 4.6250], [-1.7333, 4.8221]]
+  frame: {origin: [-1.9976, -1.8957], yaw_deg: 1.057}       # NED pool frame in odom
+  camera_area: [0.388, 6.363, 0.319, 6.400]                 # area visible to camera .202 (inside the walls)
+  arena: [0.687, 6.065, 0.623, 6.096]                       # workspace = 90 % of that area, centred: xmin, xmax, ymin, ymax
   wall_stop: 0.45                                           # the open-loop test stops if the centre gets closer [m]
 
 topics:
@@ -41,7 +41,7 @@ experiments:
   # open-loop test of the flat map: figure eight, the forces of the flat output are applied at 30 Hz without feedback
   openloop:
     type: openloop
-    center: [2.898, 3.147]
+    center: [3.376, 3.360]
     Ax: 2.2
     Ay: 1.6
     period: 80.0        # one lap at cruise [s]
@@ -82,7 +82,7 @@ experiments:
     type: sta
     tag: T1
     shape: circle
-    center: [2.898, 3.147]
+    center: [3.376, 3.360]
     Ax: 2.26314
     Ay: 2.17305
     period: 150.0
@@ -94,7 +94,7 @@ experiments:
     type: sta
     tag: T2
     shape: figure8
-    center: [2.898, 3.147]
+    center: [3.376, 3.360]
     Ax: 2.26314
     Ay: 2.17305
     period: 200.0
@@ -104,7 +104,7 @@ experiments:
     type: sta
     tag: T3
     shape: lissajous
-    center: [2.898, 3.147]
+    center: [3.376, 3.360]
     Ax: 2.26314
     Ay: 2.17305
     period: 360.0
