@@ -97,7 +97,7 @@ class GoToStart(Node):
         a = np.array([ddS[0] + 2 * wn * (dS[0] - vx) + wn ** 2 * e[0] + g['ki'] * self.Iw[0],
                       ddS[1] + 2 * wn * (dS[1] - vy) + wn ** 2 * e[1] + g['ki'] * self.Iw[1],
                       ddS[2] + 2 * wp * (dS[2] - r) + wp ** 2 * epsi])
-        tau, _ = usv.flat_map(psi, (vx, vy, r), a)
+        tau, _ = usv.flat_map(psi, dS, a)
         # thrust limit: scale tau until the spread of the thrusts fits in kappa (Tmax - Tmin)
         f0 = usv.BP @ tau
         spread = f0.max() - f0.min()

@@ -100,6 +100,16 @@ def damping(nu):
                      (P['m22'] - P['m11']) * u * v + (P['Nr'] + P['Nrr'] * abs(r)) * r])
 
 
+def damping_passive(nu, nud):
+    """C(nu) nu_d + D(nu) nu_d (Fossen / Slotine-Li passive form): keeps natural water damping stabilizing s."""
+    u, v, r = nu
+    ud, vd, rd = nud
+    P = PAR
+    return np.array([-P['m22'] * v * rd + (P['Xu'] + P['Xuu'] * abs(u)) * ud,
+                     P['m11'] * u * rd + (P['Yv'] + P['Yvv'] * abs(v)) * vd,
+                     (P['m22'] - P['m11']) * u * vd + (P['Nr'] + P['Nrr'] * abs(r)) * rd])
+
+
 def nu_dot(nu, tau):
     return (np.asarray(tau, float) - damping(nu)) / M
 
@@ -359,9 +369,9 @@ class STAController:
 
     def __init__(self, opt=None):
         opt = opt or {}
-        self.lam = np.asarray(opt.get('lam', [0.40, 0.40, 0.50]), dtype=float)
-        self.k1 = np.asarray(opt.get('k1', [0.20, 0.20, 0.28]), dtype=float)
-        self.k2 = np.asarray(opt.get('k2', [0.04, 0.04, 0.06]), dtype=float)
+        self.lam = np.asarray(opt.get('lam', [0.45, 0.45, 0.65]), dtype=float)
+        self.k1 = np.asarray(opt.get('k1', [0.22, 0.22, 0.35]), dtype=float)
+        self.k2 = np.asarray(opt.get('k2', [0.04, 0.04, 0.08]), dtype=float)
         self.w_max = np.asarray(opt.get('w_max', [0.25, 0.25, 0.60]), dtype=float)
         self.phi_s = float(opt.get('phi_s', 0.04))
         self.kappa = float(opt.get('kappa', 0.90))
@@ -393,7 +403,7 @@ class STAController:
         sgn = np.tanh(s / self.phi_s) if self.phi_s > 0.0 else np.sign(s)
         w_used = self.w.copy()
         gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * sgn) + w_used
-        tau = M * gamma + damping(nu)
+        tau = M * gamma + damping_passive(nu, nud)
 
         # Proportional thrust-spread limiting preserves force direction under saturation
         f0 = BP @ tau
