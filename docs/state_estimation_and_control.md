@@ -29,40 +29,46 @@ Everything across sensors, estimation, allocation and control follows the standa
 
 ---
 
-## 2. 7-State Fossen Model-Based EKF (`direct_usv_fusion.py` on `rawfie`)
+## 2. 10-State Fossen Model-Based EKF with delayed camera fusion (`direct_usv_fusion.py` on `rawfie`)
 
-### Why a model-based EKF with online gyro bias?
-Overhead camera streams can experience brief ~200–300 ms hiccups every few seconds, and the IMU gyro can exhibit
-slow bias shifts ($\sim 0.08\ \text{rad/s}$). With finite-difference velocity estimates, hiccups inject velocity spikes,
-and an unmodeled gyro bias tricks the sliding surface $s_r = r - (r_d + \lambda_r e_\psi)$ into holding a steady
-heading offset. The 7-state EKF bridges camera dropouts smoothly using the real vehicle dynamics and estimates the
-gyro yaw-rate bias $b_r$ online from camera heading.
+### Why
+The model and the gyro predict the motion; the camera only corrects it. Two effects seen in T1 (Dec 2026) motivate
+the design:
+- **Camera latency.** The AprilTag pose arrives about 90 ms after the image. Fused at its arrival time, it pulls the
+  estimate back along the path in every frame (corrections of 1–16 mm per step at 0.145 m/s).
+- **Model mismatch.** The camera corrections pushed the estimate forward by 0.013 m/s on average: the vehicle moves
+  faster than the identified model predicts. The STA drives $s = \hat\nu - \nu_d \to 0$ with that biased velocity and
+  keeps a position error of bias$/\lambda$; in T1 the vehicle ran 4.1 cm ahead of the reference on average.
 
 ### State Vector & Dynamics
-$$x = \begin{bmatrix} x & y & \psi & u & v & r & b_r \end{bmatrix}^T$$
+$$x = \begin{bmatrix} x & y & \psi & u & v & r & b_r & d_u & d_v & d_r \end{bmatrix}^T$$
 
-- **Prediction (30 Hz + on every measurement with exact $\Delta t$):**
-  $$\dot{\eta} = J(\psi)\nu, \qquad M\dot{\nu} + C(\nu)\nu + D(\nu)\nu = \tau(\mu), \qquad \dot{b}_r = 0$$
-  where $\tau(\mu) = B f(\mu)$ maps the live thruster commands `/usv5/pwm_out` through the asymmetric Richards thrust
-  curve (`thrusters_config.json`) and identified 9-parameter Fossen model (`model_params.json`). If `/usv5/pwm_out` is
-  silent for $> 0.5\ \text{s}$, $\tau = 0$ is used (natural water damping).
-- **Covariance propagation:** analytical Jacobian $F = I + \frac{\partial f}{\partial x}\Delta t$,
-  $P \leftarrow F P F^T + Q \Delta t$ with
-  $Q = \operatorname{diag}(0.002,\ 0.002,\ 0.002,\ 0.12,\ 0.12,\ 0.25,\ 0.005)$.
-- **Dropout protection:** if visual odometry is absent for $> 1.5\ \text{s}$, prediction pauses (no unbounded
-  dead-reckoning drift) and re-initializes cleanly on the next valid tag detection.
+- **Prediction (sub-steps $\le$ 20 ms):**
+  $$\dot{\eta} = J(\psi)\nu, \qquad M\dot{\nu} + C(\nu)\nu + D(\nu)\nu = \tau(\mu) + M d, \qquad \dot{b}_r = 0, \qquad \dot d = 0$$
+  $\tau(\mu) = B f(\mu)$ from `/usv5/pwm_out` through the Richards thrust curve; $\tau = 0$ if the PWM is silent for
+  $> 0.5$ s. $d$ (random walk, $|d| \le (0.6, 0.6, 1.5)$) absorbs model mismatch, current and tether forces.
+- $Q = \operatorname{diag}(10^{-4}, 10^{-4}, 10^{-4}, 0.004, 0.004, 0.02, 2\cdot10^{-4}, 0.004, 0.004, 0.04)$:
+  velocities follow the model; $d$ adapts in a few seconds.
+- **Dropout protection:** without camera for $> 1.5$ s the prediction pauses and re-initializes on the next tag
+  (keeping $b_r$).
 
 ### Measurement Updates (Joseph Form)
-1. **IMU (`/usv5/imu/data`, 100 Hz):** measures $z_{\text{imu}} = r + b_r$ with $R_r = 0.015^2\ (\text{rad/s})^2$;
-   online bias estimation reduces real gyro bias residuals from $-0.083\ \text{rad/s}$ to $-0.0001\ \text{rad/s}$.
-2. **Overhead AprilTag (`/usv5/visual_odom`, 25 Hz):** updates $[x, y, \psi]^T$ with
-   $R_{\text{cam}} = \operatorname{diag}(0.015^2,\ 0.015^2,\ 0.025^2)$ and wrapped angle innovation
-   $\operatorname{wrap}(\psi_{\text{cam}} - \psi)$. Single-frame jumps $> 1.2\ \text{m}$ are rejected as outliers.
+1. **Gyro (`/usv5/imu/data`):** $z = r + b_r$, $R_r = 0.01^2$. The IMU orientation gives roll/pitch only.
+2. **AprilTag (`/usv5/visual_odom`):** $[x, y, \psi]$, $R_{\text{cam}} = \operatorname{diag}(0.010^2, 0.010^2, 0.020^2)$,
+   jump gate 1.2 m. The pose is fused **at the instant of the image**: `visual_tag_estimator.py` stamps it with the
+   image header; the filter rewinds to that instant (history of 1 s), fuses, and replays the gyro and thrust inputs
+   received since then. If the stamp is not within $[0, 0.6]$ s of the arrival, arrival $-$ `camera_delay` (0.08 s)
+   is used. Every 10 s the node logs the camera rate, the measured delay, $b_r$ and $d$.
 
-Offline validation on real pool data with injected 300 ms camera dropouts every 2 s:
-- Runtime: **0.048 ms/step**
-- Position RMSE across dropouts: **0.54 cm**
-- Peak sway velocity glitches reduced from **0.765 m/s → 0.248 m/s**
+Closed-loop simulation of T1 (plant 15 % more thrust and 20 % less damping than the model, current, camera 25 Hz with
+55 % detections and 60–120 ms delay, gyro bias 0.02 rad/s), same STA gains:
+
+| | old EKF | new EKF |
+|---|---|---|
+| position estimate error | 16 mm | 4.5 mm |
+| velocity noise (u, v) | 0.010, 0.013 m/s | 0.004, 0.005 m/s |
+| along-track mean error | −3.8 cm | −1.1 cm (−0.7 with $\phi_s = 0.06$) |
+| tracking RMS | 4.5 cm | 2.6 cm (2.0 with $\phi_s = 0.06$) |
 
 ---
 
@@ -92,6 +98,6 @@ dynamics, guaranteeing passivity and preventing negative effective damping / run
 - `k1`: `[0.16, 0.14, 0.45]`
 - `k2`: `[0.045, 0.040, 0.15]`
 - `w_max`: `[0.25, 0.25, 0.80]`
-- `phi_s`: `0.09`, `kappa`: `0.90`, `tau_alpha`: `0.22`
+- `phi_s`: `0.06` (0.09 with the old EKF), `kappa`: `0.90`, `tau_alpha`: `0.22`
 - Trajectories (camera `.202`, centered at `[3.376, 3.360]`): `t1` (circle, 85 s), `t2` (figure-8, 115 s), `t3`
   (Lissajous 2:3, 200 s).

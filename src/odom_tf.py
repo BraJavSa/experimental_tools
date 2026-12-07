@@ -55,7 +55,7 @@ def _build_pladypos_markers(frame_id, ns, alpha=1.0, is_ref=False):
 
     def add(mtype, pos, scale, rgba, rpy=(0.0, 0.0, 0.0)):
         nonlocal mid
-        k = 0.92  # match measured 97 cm outer tip-to-tip diagonal
+        k = 0.46  # half visual scale for clean RViz proportions
         m = Marker()
         m.header.frame_id = frame_id
         m.ns = ns
