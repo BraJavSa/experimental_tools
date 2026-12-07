@@ -29,31 +29,32 @@ Everything across sensors, estimation, allocation and control follows the standa
 
 ---
 
-## 2. 6-State Fossen Model-Based EKF (`direct_usv_fusion.py` on `rawfie`)
+## 2. 7-State Fossen Model-Based EKF (`direct_usv_fusion.py` on `rawfie`)
 
-### Why a model-based EKF?
-Overhead camera streams can experience brief ~200–300 ms hiccups every few seconds. With finite-difference velocity
-estimates $(x_k - x_{k-1})/\Delta t$, a hiccup freezes position and then injects a $0.4\text{--}0.6\ \text{m/s}$
-velocity spike into the controller. The EKF bridges those dropouts smoothly using the real vehicle dynamics and removes
-the ~300 ms derivative lag.
+### Why a model-based EKF with online gyro bias?
+Overhead camera streams can experience brief ~200–300 ms hiccups every few seconds, and the IMU gyro can exhibit
+slow bias shifts ($\sim 0.08\ \text{rad/s}$). With finite-difference velocity estimates, hiccups inject velocity spikes,
+and an unmodeled gyro bias tricks the sliding surface $s_r = r - (r_d + \lambda_r e_\psi)$ into holding a steady
+heading offset. The 7-state EKF bridges camera dropouts smoothly using the real vehicle dynamics and estimates the
+gyro yaw-rate bias $b_r$ online from camera heading.
 
 ### State Vector & Dynamics
-$$x = \begin{bmatrix} x & y & \psi & u & v & r \end{bmatrix}^T$$
+$$x = \begin{bmatrix} x & y & \psi & u & v & r & b_r \end{bmatrix}^T$$
 
 - **Prediction (30 Hz + on every measurement with exact $\Delta t$):**
-  $$\dot{\eta} = J(\psi)\nu, \qquad M\dot{\nu} + C(\nu)\nu + D(\nu)\nu = \tau(\mu)$$
+  $$\dot{\eta} = J(\psi)\nu, \qquad M\dot{\nu} + C(\nu)\nu + D(\nu)\nu = \tau(\mu), \qquad \dot{b}_r = 0$$
   where $\tau(\mu) = B f(\mu)$ maps the live thruster commands `/usv5/pwm_out` through the asymmetric Richards thrust
   curve (`thrusters_config.json`) and identified 9-parameter Fossen model (`model_params.json`). If `/usv5/pwm_out` is
   silent for $> 0.5\ \text{s}$, $\tau = 0$ is used (natural water damping).
 - **Covariance propagation:** analytical Jacobian $F = I + \frac{\partial f}{\partial x}\Delta t$,
   $P \leftarrow F P F^T + Q \Delta t$ with
-  $Q = \operatorname{diag}(0.002,\ 0.002,\ 0.002,\ 0.12,\ 0.12,\ 0.25)$.
+  $Q = \operatorname{diag}(0.002,\ 0.002,\ 0.002,\ 0.12,\ 0.12,\ 0.25,\ 0.005)$.
 - **Dropout protection:** if visual odometry is absent for $> 1.5\ \text{s}$, prediction pauses (no unbounded
   dead-reckoning drift) and re-initializes cleanly on the next valid tag detection.
 
 ### Measurement Updates (Joseph Form)
-1. **IMU (`/usv5/imu/data`, 100 Hz):** updates yaw rate $r$ with $R_r = 0.015^2\ (\text{rad/s})^2$; roll and pitch are
-   passed through for 3D visualization.
+1. **IMU (`/usv5/imu/data`, 100 Hz):** measures $z_{\text{imu}} = r + b_r$ with $R_r = 0.015^2\ (\text{rad/s})^2$;
+   online bias estimation reduces real gyro bias residuals from $-0.083\ \text{rad/s}$ to $-0.0001\ \text{rad/s}$.
 2. **Overhead AprilTag (`/usv5/visual_odom`, 25 Hz):** updates $[x, y, \psi]^T$ with
    $R_{\text{cam}} = \operatorname{diag}(0.015^2,\ 0.015^2,\ 0.025^2)$ and wrapped angle innovation
    $\operatorname{wrap}(\psi_{\text{cam}} - \psi)$. Single-frame jumps $> 1.2\ \text{m}$ are rejected as outliers.
