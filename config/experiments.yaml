@@ -141,5 +141,9 @@ flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.40, 
 # transition from 2 s before to 2 s after the slow interval instead
 
 # gains of the Super-Twisting SMC (passive Fossen/Slotine-Li form, tuned with Fossen EKF)
-sta_options: {lam: [0.55, 0.50, 1.00], k1: [0.16, 0.14, 0.45], k2: [0.045, 0.040, 0.15],
-              w_max: [0.25, 0.25, 0.80], phi_s: 0.09, kappa: 0.90, tau_alpha: 0.22}
+# 2026-12-08, after T1 with the model of 2026-12-08 (2.76 cm): lam x2 and phi_s 0.09 -> 0.02 (was lam [0.55, 0.50, 1.00]).
+# The EKF velocity is 3.6 % below the derivative of its pose (~1.4 cm along-track lead / lam) and a ~0.7 N slowly varying
+# external force acts in the pool; replay of T1 (identified model, disturbance reconstructed from the run, measured delay
+# and noise): 2.53 -> 0.79 cm, 1.0 cm with twice the delay.
+sta_options: {lam: [1.10, 1.00, 2.00], k1: [0.16, 0.14, 0.45], k2: [0.045, 0.040, 0.15],
+              w_max: [0.25, 0.25, 0.80], phi_s: 0.02, kappa: 0.90, tau_alpha: 0.22}
