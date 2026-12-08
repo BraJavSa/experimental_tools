@@ -160,6 +160,6 @@ flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, 
 # 0.15], w_max [0.25, 0.25, 0.80], phi_s 0.09) converted to the true scale. Before, lengths and forces were /1.58 with
 # the same masses, so the same closed loop in true units is: lam, kappa, tau_alpha and the yaw channel unchanged;
 # surge/sway k1 x sqrt(1.58), k2 x 1.58, w_max x 1.58, phi_s x 1.58. The model is the definitive one
-# (identification_20261208_195225).
+# (joint fit identification_20261208_195225 + joystick_20261208_205952).
 sta_options: {lam: [0.55, 0.50, 1.00], k1: [0.201, 0.176, 0.45], k2: [0.0711, 0.0632, 0.15],
               w_max: [0.395, 0.395, 0.80], phi_s: [0.142, 0.142, 0.09], kappa: 0.90, tau_alpha: 0.22}
