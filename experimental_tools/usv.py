@@ -187,6 +187,7 @@ class FlatCore:
         self.L.fc_step.argtypes = [P, D, dp, dp]
         self.L.fc_plan_points.argtypes = [P, D, dp, I]
         self.L.fc_corridor.argtypes = [P, dp, I]
+        self.L.fc_psi_ref.argtypes = [P, D, dp, dp, I]
         self.L.fc_message.argtypes = [P]
         self.L.fc_message.restype = ctypes.c_char_p
         self.L.fc_destroy.argtypes = [P]
@@ -222,6 +223,12 @@ class FlatCore:
         buf = np.zeros(2 * max_pts)
         n = self.L.fc_plan_points(self.h, ds, buf.ctypes.data_as(self._dp), max_pts)
         return buf[:2 * n].reshape(-1, 2)
+
+    def psi_ref(self, dt=0.1, max_pts=6000):
+        """Heading reference of the active plan: times [s] and headings [rad] from its start to its end."""
+        t, p = np.zeros(max_pts), np.zeros(max_pts)
+        n = self.L.fc_psi_ref(self.h, dt, t.ctypes.data_as(self._dp), p.ctypes.data_as(self._dp), max_pts)
+        return t[:n], p[:n]
 
     def corridor(self, max_rows=2000):
         buf = np.zeros(4 * max_rows)

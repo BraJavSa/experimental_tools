@@ -8,7 +8,8 @@ the vehicle to the start pose first (go_to_start.launch.py experiment:=sc1).
 
   ros2 launch experimental_tools experiment.launch.py experiment:=sc1
 
-Output folder (pool frame, same files and columns as closed_loop_sim, so the tools of the paper read it directly):
+Output folder (pool frame, same files and columns as closed_loop_sim plus t_end, the end time of the active plan, so
+the tools of the paper read it directly):
   case_<n>_traj.csv, case_<n>_replan.csv, case_<n>_timing.csv, case_<n>_plans.csv, case_<n>_obstacles.csv,
   case_<n>_corridor.csv, case_<n>_summary.csv
 """
@@ -18,13 +19,14 @@ from pathlib import Path
 
 import numpy as np
 from rclpy.node import Node
+from std_msgs.msg import Float64MultiArray
 
 from experimental_tools import usv
-from experimental_tools.ros_io import IO, run, write_csv, obstacle_clearance
+from experimental_tools.ros_io import IO, LATCHED, run, write_csv, obstacle_clearance
 
 COLUMNS = ['t', 'x', 'y', 'psi', 'u', 'v', 'r', 'f1', 'f2', 'f3', 'f4', 'xr', 'yr', 'psir', 'exact', 'dhx', 'dhy',
            'dwx', 'dwy', 'jxr', 'jyr', 'tffu', 'tffv', 'tffr', 'tu', 'tv', 'tr',
-           'mu1', 'mu2', 'mu3', 'mu4', 'vxr', 'vyr', 'rr', 'dhr', 'mpc_ms', 'replan', 'replan_ms', 'dev', 'psi_dl']
+           'mu1', 'mu2', 'mu3', 'mu4', 'vxr', 'vyr', 'rr', 'dhr', 'mpc_ms', 'replan', 'replan_ms', 'dev', 'psi_dl', 't_end']
 
 
 class FlatExperiment(Node):
@@ -48,6 +50,8 @@ class FlatExperiment(Node):
             self.opt.update(poi=1, poi_x=self.poi[0], poi_y=self.poi[1])
         self.core = usv.FlatCore(self.exp, self.cfg['pool']['arena'], self.opt)
         self.io = IO(self, self.cfg, COLUMNS)
+        # heading reference of the active plan for flat_paper_plotter.py: [t_0, ..., t_n, psi_0, ..., psi_n]
+        self.psi_pub = self.create_publisher(Float64MultiArray, self.cfg['topics'].get('plan_heading', '/usv5/experiment/plan_heading'), LATCHED)
         self.io.add_pool(self.cfg['pool']['arena'])
         self.io.add_obstacles(self.exp, inflate=self.opt.get('rr', 0.5) + self.opt.get('margin', 0.15))
         self.io.add_points('waypoints', self.exp['waypoints'], (0.1, 0.6, 0.2, 1.0))
@@ -109,7 +113,7 @@ class FlatExperiment(Node):
         u, v, rb = self.io.nu
         row = [t, x, y, out[35], u, v, rb, *out[17:21], out[0], out[1], out[2], out[34], out[25], out[26], 0.0, 0.0,
                out[9], out[10], *out[11:14], *out[14:17], *mu, out[3], out[4], out[5], out[27], out[28], out[30], out[31],
-               out[32], out[36]]
+               out[32], out[36], out[39]]
         self.rows.append(row)
         self.io.data(row)
         self.io.reference(out[0], out[1], out[2], out[3], out[4], out[5])
@@ -124,6 +128,8 @@ class FlatExperiment(Node):
             self.version = int(out[38])
             pts = self.core.plan_points()
             self.io.plan(pts)
+            tp, pp = self.core.psi_ref()
+            self.psi_pub.publish(Float64MultiArray(data=[float(v) for v in np.r_[tp, pp]]))
             self.plans += [(t, px, py) for px, py in pts[::2]]
             if self.version == 1:
                 self.io.add_line('initial_plan', pts, (0.3, 0.3, 0.3, 0.6), 0.015)

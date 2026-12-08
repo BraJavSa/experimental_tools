@@ -33,7 +33,7 @@ def setup(context):
     node = Node(package='experimental_tools', executable=exe, name=name, output='screen', emulate_tty=True,
                 parameters=[{'experiment': name, 'config': cfg_path, 'out_dir': out}])
     tp = cfg['topics']
-    topics = [tp['odom'], tp['pwm'], tp['autonomous'], tp['reference'], tp['data'], tp['plan'], tp['markers'],
+    topics = [tp['odom'], tp['pwm'], tp['autonomous'], tp['reference'], tp['data'], tp['plan'], tp['markers'], tp.get('plan_heading', '/usv5/experiment/plan_heading'),
               '/usv5/imu/data', '/usv5/camera_pose', '/usv5/motor_feedback', '/tf', '/tf_static']
     # camera_pose: raw tag pose (bridged); motor_feedback: what the Arduino writes to the ESCs
     bag = ExecuteProcess(cmd=['ros2', 'bag', 'record', '-o', os.path.join(out, 'bag'), '--storage', 'mcap'] + topics,

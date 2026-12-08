@@ -103,8 +103,13 @@ def main():
         'ytick.labelsize': 11,
     })
 
-    fig, axes = plt.subplots(2, 2, figsize=(12, 7.5))
+    dpi = 200
+    fig, axes = plt.subplots(2, 2, figsize=(9.68, 5.41), dpi=dpi)
     fig.canvas.manager.set_window_title('PlaDyPos Live Telemetry')
+    try:
+        fig.canvas.manager.resize(1936, 1082)
+    except Exception:
+        pass
 
     ax_pos, ax_psi = axes[0, 0], axes[0, 1]
     ax_vel, ax_tau = axes[1, 0], axes[1, 1]

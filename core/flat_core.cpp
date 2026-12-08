@@ -324,6 +324,20 @@ int fc_plan_points(void* h, double ds, double* xy, int max_pts) {
 }
 double fc_plan_t0(void* h) { return static_cast<Core*>(h)->A.t0; }
 
+// heading reference of the active plan (without the online offset psi_dl), sampled every dt seconds of experiment time
+// from the start of the plan to its end; t and psi receive at most max_pts values; returns the number written
+int fc_psi_ref(void* h, double dt, double* t, double* psi, int max_pts) {
+  auto* c = static_cast<Core*>(h); const Plan& A = c->A; int n = 0;
+  if (!c->started) return 0;
+  const double t_end = A.t0 + A.total();
+  for (double tt = A.t0; n < max_pts; tt += dt) {
+    const double te = std::min(tt, t_end);
+    t[n] = te; psi[n] = c->psi.eval(te, 0); ++n;
+    if (tt >= t_end) break;
+  }
+  return n;
+}
+
 // safe corridor: one row per half-plane (seg, nx, ny, b) with nx x + ny y >= b; returns the number of rows
 int fc_corridor(void* h, double* rows, int max_rows) {
   auto* c = static_cast<Core*>(h); int n = 0; if (!c->pl) return 0;

@@ -44,6 +44,7 @@ install(PROGRAMS
   src/flat_experiment.py
   src/sta_experiment.py
   src/live_plotter.py
+  src/flat_paper_plotter.py
   src/usv_sim.py
   src/bag_to_csv.py
   src/odom_tf.py
