@@ -55,7 +55,7 @@ def _build_pladypos_markers(frame_id, ns, alpha=1.0, is_ref=False):
 
     def add(mtype, pos, scale, rgba, rpy=(0.0, 0.0, 0.0)):
         nonlocal mid
-        k = 0.46  # half visual scale for clean RViz proportions
+        k = 1.0   # real size (0.46 until 2026-12-08, when the tag size was wrong and the positions were x0.633)
         m = Marker()
         m.header.frame_id = frame_id
         m.ns = ns

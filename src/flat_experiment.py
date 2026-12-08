@@ -63,6 +63,7 @@ class FlatExperiment(Node):
         self.t0 = None
         self.finished = False
         self.version = 0
+        self.plan_done = False
         self.rows, self.replans, self.timing, self.plans = [], [], [], []
         self.info0 = None
         self.t_stale = None
@@ -134,6 +135,10 @@ class FlatExperiment(Node):
             if self.version == 1:
                 self.io.add_line('initial_plan', pts, (0.3, 0.3, 0.3, 0.6), 0.015)
                 self.io.publish_markers()
+        if not self.plan_done and t >= out[39] > 0:
+            self.plan_done = True
+            self.get_logger().info(f'plan finished at {t:.1f} s: holding the last waypoint for '
+                                   f'{self.opt.get("hold_after", 15.0):.0f} s, then the experiment saves and stops')
         if out[37] > 0:
             self.get_logger().info('experiment finished')
             self.finished = True
