@@ -39,6 +39,20 @@ class IO:
         self.nu = None              # (u, v, r) body
         self.t_odom = None          # monotonic time of the last odometry
         self.markers = MarkerArray()
+        # start-up: the thruster commands of a node that has just started do not reach the Arduino until the
+        # serial_bridge has discovered its publisher (T1/T3, Dec 2026: 2.5-3 s of commands lost, the motors did not
+        # spin and the reference ran away). The experiment clock starts when an actuator node is subscribed to the
+        # command topic and after `warmup` s of zero commands with autonomous_active (the joystick mixer goes quiet).
+        self.actuators = set(cfg.get('actuator_nodes', ['serial_bridge_node', 'usv_sim']))
+        self.warmup = float(cfg.get('warmup', 1.0))
+        self.t_linked = None
+        self.t_created = time.monotonic()
+        # what the Arduino writes to the ESCs (channel order, 30 Hz): warns when it differs from the commands
+        self.sent = None                     # (monotonic time, channels) of the last command
+        self.t_mismatch = None
+        fb = tp.get('motor_feedback')
+        if fb:
+            node.create_subscription(Float32MultiArray, fb, self._feedback_cb, 10)
 
     # ---------------------------------------------------------------- odometry
     def _odom_cb(self, msg):
@@ -50,14 +64,51 @@ class IO:
         self.nu = (u, v, r)
         self.t_odom = time.monotonic()
 
+    def _feedback_cb(self, msg):
+        if self.sent is None or time.monotonic() - self.sent[0] > 0.3 or len(msg.data) < 4:
+            self.t_mismatch = None
+            return
+        d = max(abs(a - b) for a, b in zip(msg.data[:4], self.sent[1]))
+        if d < 0.08:
+            self.t_mismatch = None
+        elif self.t_mismatch is None:
+            self.t_mismatch = time.monotonic()
+        elif time.monotonic() - self.t_mismatch > 0.5:
+            self.node.get_logger().warn(f'the thrusters do not apply the commands (Arduino feedback differs by {d:.2f}): '
+                                        'other publisher on pwm_out (joystick mixer?) or commands not delivered',
+                                        throttle_duration_sec=1.0)
+
     def odom_age(self):
         return math.inf if self.t_odom is None else time.monotonic() - self.t_odom
+
+    # ---------------------------------------------------------------- start-up
+    def actuator_linked(self):
+        topic = self.pwm_pub.topic_name
+        return any(i.node_name in self.actuators for i in self.node.get_subscriptions_info_by_topic(topic))
+
+    def ready(self):
+        """True once the commands reach the thrusters; until then zero commands and autonomous_active are sent."""
+        if self.t_linked is not None and time.monotonic() - self.t_linked >= self.warmup:
+            return True
+        self.auto_pub.publish(Bool(data=True))
+        self.zero()
+        if self.t_linked is None:
+            if self.actuator_linked():
+                self.t_linked = time.monotonic()
+                self.node.get_logger().info(f'thrusters linked ({time.monotonic() - self.t_created:.1f} s after start), '
+                                            f'start in {self.warmup:.1f} s')
+            else:
+                self.node.get_logger().warn(f'waiting for {sorted(self.actuators)} on {self.pwm_pub.topic_name}',
+                                            throttle_duration_sec=2.0)
+        return False
 
     # ---------------------------------------------------------------- thrusters
     def command(self, mu):
         """mu in thruster order (RF, LF, RB, LB)."""
         self.auto_pub.publish(Bool(data=True))
-        self.pwm_pub.publish(Float32MultiArray(data=usv.to_channels(self.cfg, mu)))
+        ch = usv.to_channels(self.cfg, mu)
+        self.pwm_pub.publish(Float32MultiArray(data=ch))
+        self.sent = (time.monotonic(), ch)
 
     def zero(self):
         self.pwm_pub.publish(Float32MultiArray(data=[0.0] * 4))

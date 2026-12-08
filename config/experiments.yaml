@@ -18,11 +18,14 @@ topics:
   data: /usv5/experiment/data         # std_msgs/Float64MultiArray, one row of the CSV (see README)
   plan: /usv5/experiment/plan         # nav_msgs/Path, active plan (odom frame)
   markers: /usv5/experiment/markers   # visualization_msgs/MarkerArray, obstacles, corridor, waypoints, pool
+  motor_feedback: /usv5/motor_feedback   # std_msgs/Float32MultiArray, commands the Arduino writes to the ESCs (channel order)
 
 motor_mapping: {1: RF, 2: LF, 3: RB, 4: LB}   # Arduino channel -> thruster (pladypos config/motor_mapping.yaml)
 output_dir: ~/experiments                      # CSV and rosbag of every run: <output_dir>/<experiment>_<date>/
 odom_timeout: 0.3                              # without odometry for this long the thrusters are stopped [s]
 odom_abort: 3.0                                # and after this long the experiment is aborted [s]
+actuator_nodes: [serial_bridge_node, usv_sim]  # the clock of an experiment starts when one of them subscribes to the commands
+warmup: 1.0                                    # ... plus this long of zero commands with autonomous_active [s]
 
 # go to the start pose: inverse dynamics + PD on a smooth straight-line reference
 go_to_start:
@@ -131,7 +134,11 @@ experiments:
 # thrusts stay within |mu| <= ~0.6, the range of the identification (the model overpredicts the thrust above it)
 flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.40, vnom: 0.25, psi_chimax: 0.60, psiadj: 1,
                rr: 0.50, margin: 0.15, hold_after: 15.0,
-               qp: 2.0, qv: 0.7, rw: 1.0, qpsi: 2.0, vpsi: 0.01, l1: 3.5, l2: 3.0}
+               qp: 2.0, qv: 0.7, rw: 1.0, qpsi: 2.0, vpsi: 0.01, l1: 3.5, l2: 3.0, hold_end: 1, psi_blend: 2.0}
+# hold_end (flat_core, pool only): full heading weight on the final heading after the end of the plan; with the heading
+# weight (plan speed / vpsi)^2 the heading is free once the plan stops (sc1, Dec 2026: drifted 0.9 rad after the end).
+# psi_blend: at sharp corners the plan nearly stops and the heading of its velocity jumped (2 rad in sc2); quintic
+# transition from 2 s before to 2 s after the slow interval instead
 
 # gains of the Super-Twisting SMC (passive Fossen/Slotine-Li form, tuned with Fossen EKF)
 sta_options: {lam: [0.55, 0.50, 1.00], k1: [0.16, 0.14, 0.45], k2: [0.045, 0.040, 0.15],

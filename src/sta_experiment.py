@@ -76,6 +76,8 @@ class STAExperiment(Node):
         u, v, r = self.io.nu
         now = time.monotonic()
 
+        if self.t0 is None and not self.io.ready():
+            return
         if self.t0 is None:
             sx, sy, spsi = usv.sta_start_pose(self.exp)
             d = math.hypot(x - sx, y - sy)

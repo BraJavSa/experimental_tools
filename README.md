@@ -68,6 +68,11 @@ post-production. Their positions are in the CSV `case_<n>_obstacles.csv`.
    vehicle (odometry), the translucent model of the reference at the current time, the whole active plan (updated
    when it replans), the initial plan, the obstacles and the pool.
 
+Every experiment node waits until the `serial_bridge_node` is subscribed to `/usv5/pwm_out` and then sends zero
+commands with `autonomous_active` for 1 s before its clock starts (`actuator_nodes`, `warmup` in the YAML). The
+commands of a node that has just started are lost until the bridge discovers it: in T1 and T3 the motors did not spin
+for 2.5-3 s while the reference was already moving.
+
 ## Afterwards (on the PC)
 
 ```bash

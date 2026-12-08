@@ -86,6 +86,8 @@ class FlatExperiment(Node):
     def tick(self):
         if self.finished or self.io.odom is None:
             return
+        if self.t0 is None and not self.io.ready():
+            return
         if self.t0 is None:
             self.start()
             if self.t0 is None:

@@ -34,6 +34,14 @@ struct Opt {   // defaults of closed_loop_sim (cases 1-3)
   double rr = 0.50, margin = 0.15;
   double hold_after = 15.0;                                // the experiment ends this long after the end of the plan [s]
   int poi = 0; double poi_x = 0.0, poi_y = 0.0;            // heading looks at a fixed point (closed_loop_sim --poi x,y)
+  // heading weight of the FMPC: closed_loop_sim uses (plan speed / vpsi)^2 (free heading when the plan is slow or has
+  // ended). In the pool the yaw model is poor and the free heading drifted (sc1, Dec 2026: 0.9 rad after the end).
+  double wpsi_min = 0.0;                                   // lower bound of the weight (0: as closed_loop_sim)
+  int hold_end = 0;                                        // 1: full weight on the final heading after the end
+  // where the plan nearly stops (|v| < 0.04 m/s, sharp corners) the heading of the velocity is held and then jumps
+  // (sc2 in the pool: 2 rad at waypoint 3); psi_blend > 0 replaces the hold by a quintic transition from the heading
+  // psi_blend seconds before the slow interval to the heading psi_blend seconds after it (0: as closed_loop_sim)
+  double psi_blend = 0.0;
 };
 
 struct PsiRef {   // heading reference sampled at 30 Hz (same as closed_loop_sim)
@@ -69,6 +77,7 @@ PsiRef build_psi_poi(const Plan& A, double ts, double psi_now, double blendT, do
 
 PsiRef build_psi(const Plan& A, double ts, double psi_now, double blendT, const Opt& o) {
   if (o.poi) return build_psi_poi(A, ts, psi_now, blendT, o.poi_x, o.poi_y);
+  const double gap_blend = o.psi_blend;
   PsiRef R; R.t0 = ts; const double dt = R.dt; double tend = A.t0 + A.total() + 25.0;
   int n = int((tend - ts) / dt) + 2; R.s.assign(n, psi_now); R.d1.assign(n, 0.0); R.d2.assign(n, 0.0);
   std::vector<double> h(n, 0.0), hr(n, 0.0), hrd(n, 0.0); std::vector<char> ok(n, 0); int j0 = -1;
@@ -87,6 +96,23 @@ PsiRef build_psi(const Plan& A, double ts, double psi_now, double blendT, const 
   for (int i = 1; i < n; ++i) { if (!ok[i] && i > j0) h[i] = h[i - 1]; else if (i > j0 || i < j0) { double d = h[i] - h[i - 1]; d -= 2 * M_PI * std::round(d / (2 * M_PI)); h[i] = h[i - 1] + d; } }
   { double k = std::round((psi_now - h[0]) / (2 * M_PI)); for (auto& x : h) x += 2 * M_PI * k; }
   for (int i = 0; i < n; ++i) { R.s[i] = h[i]; R.d1[i] = ok[i] ? hr[i] : 0.0; R.d2[i] = ok[i] ? hrd[i] : 0.0; }
+  if (gap_blend > 0.0) {   // slow intervals between two moving parts: quintic transition instead of hold + jump
+    const int w = int(gap_blend / dt);
+    for (int i = j0 + 1; i < n; ++i) {
+      if (ok[i] || !ok[i - 1]) continue;
+      int e = i; while (e < n && !ok[e]) ++e;
+      if (e >= n) break;                                   // slow until the end of the plan: keep the hold
+      const int a = std::max(j0, i - 1 - w), b = std::min(n - 1, e + w);
+      const double ha = R.s[a], hb = R.s[b], T = (b - a) * dt;
+      for (int k = a; k <= b; ++k) {
+        const double x = (k - a) * dt / T, sm = x * x * x * (10 - 15 * x + 6 * x * x);
+        R.s[k] = ha + (hb - ha) * sm;
+        R.d1[k] = (hb - ha) * 30 * x * x * (1 - x) * (1 - x) / T;
+        R.d2[k] = (hb - ha) * 60 * x * (1 - x) * (1 - 2 * x) / (T * T);
+      }
+      i = b;
+    }
+  }
   const double d0 = psi_now - R.s[0];
   for (int i = 0; i < n; ++i) {
     const double t = i * dt; if (t >= blendT) break;
@@ -142,6 +168,8 @@ int fc_set(void* h, const char* key, double v) {
   else if (k == "psi_chimax") o.psi_chimax = v; else if (k == "vnom") o.vnom = v; else if (k == "psiadj") o.psiadj = int(v);
   else if (k == "rr") o.rr = v; else if (k == "margin") o.margin = v; else if (k == "hold_after") o.hold_after = v;
   else if (k == "poi") o.poi = int(v); else if (k == "poi_x") o.poi_x = v; else if (k == "poi_y") o.poi_y = v;
+  else if (k == "wpsi_min") o.wpsi_min = v; else if (k == "hold_end") o.hold_end = int(v);
+  else if (k == "psi_blend") o.psi_blend = v;
   else return 0;
   return 1;
 }
@@ -251,7 +279,7 @@ int fc_step(void* h, double t, const double* meas, double* out) {
     Vec2 p0 = ttk >= A.total() ? W.back() : A.eval(ttk, 0), v0 = A.eval(ttk, 1), a0 = A.eval(ttk, 2);
     R.s[k] = {p0[0], p0[1], c->psi.eval(tk, 0) + c->psi_dl}; R.ds[k] = {v0[0], v0[1], c->psi.eval(tk, 1)}; R.dds[k] = {a0[0], a0[1], c->psi.eval(tk, 2)};
     const double sp = ttk >= A.total() ? 0.0 : std::hypot(v0[0], v0[1]);
-    R.wpsi[k] = o.poi ? 1.0 : std::max(w_thr, std::min(1.0, (sp / o.vpsi) * (sp / o.vpsi)));
+    R.wpsi[k] = o.poi || (o.hold_end && ttk >= A.total()) ? 1.0 : std::max({w_thr, o.wpsi_min, std::min(1.0, (sp / o.vpsi) * (sp / o.vpsi))});
   }
   const V3 sig{eta[0], eta[1], eta[2]}, dsig{meas[3], meas[4], meas[5]};
   usvmpc::Result mr = c->mpc->solve(R, sig, dsig, c->dhat);

@@ -80,6 +80,8 @@ class GoToStart(Node):
             return
         x, y, psi, vx, vy, r = self.io.odom
         g = self.g
+        if self.ref0 is None and not self.io.ready():
+            return
         if self.ref0 is None:   # straight line and heading turn with a common duration
             d = math.hypot(self.target[0] - x, self.target[1] - y)
             dp = abs(usv.wrap(self.target[2] - psi))

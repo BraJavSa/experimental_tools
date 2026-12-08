@@ -34,7 +34,8 @@ def setup(context):
                 parameters=[{'experiment': name, 'config': cfg_path, 'out_dir': out}])
     tp = cfg['topics']
     topics = [tp['odom'], tp['pwm'], tp['autonomous'], tp['reference'], tp['data'], tp['plan'], tp['markers'],
-              '/usv5/imu/data', '/usv5/camera_pose', '/tf', '/tf_static']   # camera_pose: raw tag pose (bridged)
+              '/usv5/imu/data', '/usv5/camera_pose', '/usv5/motor_feedback', '/tf', '/tf_static']
+    # camera_pose: raw tag pose (bridged); motor_feedback: what the Arduino writes to the ESCs
     bag = ExecuteProcess(cmd=['ros2', 'bag', 'record', '-o', os.path.join(out, 'bag'), '--storage', 'mcap'] + topics,
                          output='screen', condition=IfCondition(LaunchConfiguration('record')))
     stop = RegisterEventHandler(OnProcessExit(target_action=node, on_exit=[EmitEvent(event=Shutdown(reason='experiment finished'))]))

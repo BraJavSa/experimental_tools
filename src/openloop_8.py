@@ -61,6 +61,8 @@ class OpenLoop(Node):
             self.finished = True
             return
         x, y, psi, vx, vy, r = self.io.odom
+        if self.t0 is None and not self.io.ready():
+            return
         if self.t0 is None:
             d = math.hypot(x - self.S[0, 0], y - self.S[1, 0])
             dp = math.degrees(usv.wrap(psi - self.S[2, 0]))

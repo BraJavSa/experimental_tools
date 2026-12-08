@@ -92,6 +92,25 @@ back. Since the model predicts $r$, a gyro innovation beyond 3σ is a bias step:
 before the update. Replay with injected steps (0.05–0.1 rad/s): yaw-rate error 0.020 → 0.013 rad/s (validation) and
 0.013 → 0.009 rad/s (identification); no change without steps.
 
+### Output, camera loss and IMU faults (T1-T3 and sc1, Dec 2026)
+From the bags of T1-T3 (they record the raw tag pose `/usv5/camera_pose`, so the filter is replayed offline; the
+replay reproduces the recorded odometry within 1 mm):
+- **Planar output.** The orientation carried the roll/pitch of the IMU filter (10-15 deg in T1, up to 140 deg in T3)
+  and the vehicle shook in RViz. The pose is now yaw only, in `/usv5/odometry/filtered` and in the TF
+  `odom -> usv5_odom`, with the covariance of the filter.
+- **Fixed rate.** It published on its 30 Hz timer and on every camera frame (intervals of 14-47 ms). It now publishes
+  only at `publish_rate` (50 Hz). On a uniform grid the estimate jitters 1.4-2.7 mm above 1 Hz (camera 1.5-2.2 mm),
+  so the tuning is kept.
+- **Camera loss.** It froze and stopped publishing after 1.5 s, so the controller stopped the thrusters. It now
+  keeps predicting with the model, the commands and the gyro for `visual_timeout_sec` (3 s) and keeps publishing; then
+  it stops and re-initializes at the next tag. Replay with removed camera intervals (T1, T2): 1.5-2 cm after 1 s, 3-5 cm
+  after 2 s, 7-9 cm after 3 s.
+- **IMU faults.** In T3 the IMU stream was corrupted for the whole run (accelerometer without gravity on z, pitch rate
+  -17 rad/s, yaw rate flat) and the filter used it: the estimated yaw rate correlated 0.23 with the camera. Samples
+  with |a| farther than 2 m/s^2 from gravity, |a_z| < 7 m/s^2 or roll/pitch rates above 1.5 rad/s are now ignored
+  (camera + model only, with an error in the log). Replay of T3: yaw-rate error 0.12 -> 0.038 rad/s, heading error
+  0.032 -> 0.011 rad.
+
 ### Offline evaluation (replay of the bags)
 `direct_usv_fusion.FossenEKF` replayed on the identification and validation bags (vehicle clock) and compared with a
 zero-phase reconstruction of the true motion (camera with its delay removed, heading from the integrated gyro
@@ -119,6 +138,14 @@ thruster commands. The state contains the pose, the body velocities and the gyro
 0.1 rad/s during a run. The process noise of the velocities is taken from the acceleration error of the identified
 model, and the camera innovation is computed against the estimate at the time of the image and applied to the current
 state, which removes the lag due to the camera delay.
+
+**Applied commands.** In T1 and T3 the commands were on `pwm_out` for 2.4-2.7 s before the motors spun (IMU vibration flat, camera at rest), and the model "accelerated" the vehicle to 0.15 m/s while the camera saw 0.02 m/s. Both runs show the experiment node stalled 0.36-0.46 s right before the motors started, which points to the DDS discovery between the new node and `serial_bridge_node` finishing late. The fusion now feeds the model with `/usv5/motor_feedback` (what the Arduino writes to the ESCs, 30 Hz) and falls back to `pwm_out` when there is no feedback. In the T1 replay the estimated speed stays at 0.02 m/s until the motors start. The experiments record `motor_feedback` and warn when it differs from the commands for more than 0.5 s.
+
+Measured against the raw camera, the EKF position has no lag (0-10 ms) and the velocity lags 0.2-0.3 s. Raising `q_vel` cuts that lag by only 40 ms and doubles the velocity noise, so the tuning was kept.
+
+**Camera corrections spread over 0.3 s** (`correction_blend`). Away from camera gaps the output already moves less than the camera (1.1-1.4 mm against 1.8-2.2 mm above 1.5 Hz); the visible "vibration" were the corrections when the camera comes back after a gap (T1: 22 gaps > 0.15 s in 84 s, steps up to 74 mm in one 20 ms sample). The filter is corrected at once, but the published state converges to it with a 0.3 s time constant; the predicted motion passes without delay. T1/T2 replay: vibration above 1.5 Hz 4.1/1.9 -> 1.3/0.5 mm, largest step 74/33 -> 9/5 mm, error against the camera 5.4/2.5 -> 7.0/3.7 mm. `correction_blend:=0` restores the former output.
+
+**Model of the estimation.** The fusion reads its own model, `pladypos/config/estimation_model.json` (its defaults are the same values), and no longer `model_params.json`, which stays the model of the controllers. It is the best approximation of the motion, not a physical model: theta and the thrust curves with free exponents fitted together, f = 3.98 mu^1.19 forward and 3.00 |mu|^1.29 N reverse, min(m11, m22) = 25 kg. In the T1/T2 replay, with camera: position 14.1/4.0 mm and velocity 23.8/13.6 mm/s (stage 2: 16.3/6.6 mm, 27.6/17.2 mm/s); without camera after 3 s: 4.6/4.5 cm (stage 2: 8.8/7.2; physical stage 3 with k mu|mu|: 9.7/8.8). T1 and T2 were part of the fit. `identify.py` writes this file after each identification (the physical model, k mu|mu|, goes to `model.json`). The identification itself does not use this output: it works on the raw camera pose and the gyro.
 
 ## 3. Passive Super-Twisting SMC (`usv.py` + `sta_experiment.py` on `usv5`)
 
