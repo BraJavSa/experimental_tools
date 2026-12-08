@@ -4,10 +4,11 @@
 
 pool:
   # original pool corners in the NED odom frame (y_ned = -y_enu from camera .204)
-  corners_odom: [[2.2248, 4.6310], [2.3348, -1.4320], [-4.3201, -1.8269], [-4.6942, 4.4201]]   # P1, P2, P3, P4
-  frame: {origin: [-4.3201, -1.8269], yaw_deg: 2.586}       # NED pool frame in odom (origin P3, +x -> P2, +y -> P4)
-  camera_area: [0.09, 6.76, 0.10, 6.16]                     # area visible to the camera (inside the walls)
-  arena: [0.263, 6.587, 0.257, 6.008]                       # workspace = 90 % of that area, centred: xmin, xmax, ymin, ymax
+  # 2026-12-08: measured with the joystick after the tag fix (0.395 m; before, every position was x0.633)
+  corners_odom: [[2.893, 7.2706], [3.2117, -1.9175], [-6.8515, -2.2826], [-6.8023, 7.6259]]   # P1, P2, P3, P4
+  frame: {origin: [-6.8515, -2.2826], yaw_deg: -0.010}       # NED pool frame in odom (origin P3, +x -> P2, +y -> P4)
+  camera_area: [0.047, 9.743, 0.367, 9.555]                     # area visible to the camera (inside the walls)
+  arena: [0.532, 9.258, 0.826, 9.096]                       # workspace = 90 % of that area, centred: xmin, xmax, ymin, ymax
   wall_stop: 0.45                                           # the open-loop test stops if the centre gets closer [m]
 
 topics:
@@ -45,64 +46,65 @@ experiments:
   # open-loop test of the flat map: figure eight, the forces of the flat output are applied at 30 Hz without feedback
   openloop:
     type: openloop
-    center: [3.924, 3.109]
-    Ax: 2.2
-    Ay: 1.6
+    center: [5.584, 4.927]
+    Ax: 3.036
+    Ay: 2.301
     period: 80.0        # one lap at cruise [s]
     laps: 1.0
     ramp: 12.0          # start and stop ramps [s]
     # start: centre of the figure, heading along the tangent at th = 0 (atan2(2 Ay, Ax)), at rest
 
-  # scenarios of the paper: the positions of the simulation (arena 13 x 10 m) are mapped onto the workspace
-  # (x 0.4865, y 0.5751); the hull radius and the margin are not scaled. The pool is half the size of the simulated
-  # arena and the vehicle is not: with the five obstacles of the paper the enlarged big circle (segment 3) and the
+  # scenarios of the paper: the positions of the simulation (arena 13 x 10 m, from (-1.5, -1.5)) are mapped onto the
+  # workspace (x 0.6713, y 0.8269); the obstacles keep the size of the paper and the hull radius and
+  # the margin are not scaled. With the five obstacles of the paper the enlarged big circle (segment 3) and the
   # enlarged rectangle of segment 2 overlap at waypoint 3 and there is no corridor, so the pool scenario has four
-  # obstacles (two circles, two rectangles) at 70 % of their size. The obstacles are virtual: the planner avoids them
-  # and they are added to the video in post-production.
+  # obstacles (two circles, two rectangles). Workspace of 2026-12-08 (tag 0.395 m): initial plan of sc2 75 s, minimum
+  # hull clearance 17.7 cm. The obstacles are virtual: the planner avoids them and they are added to the video in
+  # post-production.
   sc1:
     type: flat
     case: 1
     start_psi: 0.0
-    flat_options: {vnom: 0.20}   # long free segments: the minimum-jerk plan peaks at ~1.5 vnom
-    waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
+    flat_options: {vnom: 0.28}   # long free segments: the minimum-jerk plan peaks at ~1.5 vnom (0.20 x1.41, see vnom)
+    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 7.028]]
     circles: []
     rectangles: []
   sc2:
     type: flat
     case: 2
     start_psi: 0.0
-    waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
-    circles: [[1.965, 1.551, 0.245], [2.809, 4.800, 0.315]]          # x, y, R
-    rectangles: [[3.923, 1.751, 0.35, 0.84, -0.287], [4.871, 4.114, 0.63, 0.42, 3.005]]    # cx, cy, a, b, theta
+    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 7.028]]
+    circles: [[2.881, 2.687, 0.350], [4.045, 7.358, 0.450]]          # x, y, R
+    rectangles: [[5.583, 2.974, 0.50, 1.20, -0.299], [6.891, 6.373, 0.90, 0.60, 2.985]]    # cx, cy, a, b, theta
   sc3:
     type: flat
     case: 3
     start_psi: 0.0
-    waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
-    circles: [[1.965, 1.551, 0.245], [2.809, 4.800, 0.315]]
-    rectangles: [[3.923, 1.751, 0.35, 0.84, -0.287], [4.871, 4.114, 0.63, 0.42, 3.005]]
+    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 7.028]]
+    circles: [[2.881, 2.687, 0.350], [4.045, 7.358, 0.450]]
+    rectangles: [[5.583, 2.974, 0.50, 1.20, -0.299], [6.891, 6.373, 0.90, 0.60, 2.985]]
     # the operator pushes the vehicle at random instants
   sc4:
     type: flat
     case: 7
     # sc2 with the heading looking at a fixed point (paper case 7: point (-1.5, 3.5) of the simulation = middle of the
     # left edge of the workspace); the vehicle starts already looking at it
-    start_psi: 1.9187
-    poi: [0.263, 3.133]
-    waypoints: [[0.993, 1.120], [2.938, 1.982], [4.884, 1.407], [5.857, 3.420], [3.911, 4.858], [1.722, 4.570]]
-    circles: [[1.965, 1.551, 0.245], [2.809, 4.800, 0.315]]
-    rectangles: [[3.923, 1.751, 0.35, 0.84, -0.287], [4.871, 4.114, 0.63, 0.42, 3.005]]
+    start_psi: 1.9057
+    poi: [0.532, 4.961]
+    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 7.028]]
+    circles: [[2.881, 2.687, 0.350], [4.045, 7.358, 0.450]]
+    rectangles: [[5.583, 2.974, 0.50, 1.20, -0.299], [6.891, 6.373, 0.90, 0.60, 2.985]]
 
   # Super-Twisting SMC trajectory tracking (smc_full_actuated: T1-T3, centered in the pool workspace)
-  # Semi-axes match 90 % of the 5.0292 x 4.8290 m area (Ax = 2.26314 m, Ay = 2.17305 m).
+  # Semi-axes: those of the previous workspace (2.26314, 2.17305) mapped onto the workspace of 2026-12-08 (x1.3798, y1.4379).
   # start_offset matches E0 = [-0.4, 0.3, -0.35] from sta_sim.py (set to [0.0, 0.0, 0.0] to start on the curve).
   t1:
     type: sta
     tag: T1
     shape: circle
-    center: [3.924, 3.109]
-    Ax: 2.26314
-    Ay: 2.17305
+    center: [5.584, 4.927]
+    Ax: 3.1227
+    Ay: 3.1246
     period: 85.0
     duration: 85.0
     psi_amp: 0.7853981634      # pi / 4
@@ -112,9 +114,9 @@ experiments:
     type: sta
     tag: T2
     shape: figure8
-    center: [3.924, 3.109]
-    Ax: 2.26314
-    Ay: 2.17305
+    center: [5.584, 4.927]
+    Ax: 3.1227
+    Ay: 3.1246
     period: 115.0
     duration: 115.0
     start_offset: [-0.4, 0.3, -0.35]
@@ -122,16 +124,16 @@ experiments:
     type: sta
     tag: T3
     shape: lissajous
-    center: [3.924, 3.109]
-    Ax: 2.26314
-    Ay: 2.17305
+    center: [5.584, 4.927]
+    Ax: 3.1227
+    Ay: 3.1246
     period: 200.0
     duration: 200.0
     psi_amp: 1.0471975512      # pi / 3
     start_offset: [-0.4, 0.3, -0.35]
 
 # options of the flatness core (defaults of closed_loop_sim for cases 1-3)
-# vnom 0.25 m/s (pool scale). chi_max 0.70 as in the simulations of the paper: the model of 2026-12-08 is identified up
+# vnom 0.35 m/s: 0.25 x1.41 (the workspace of 2026-12-08 is x1.38 / x1.44 the previous one), same plan durations. chi_max 0.70 as in the simulations of the paper: the model of 2026-12-08 is identified up
 # to |mu| = 0.9 (was 0.40 with the previous model, identified only up to |mu| ~0.6; sc2 was stretched x1.96, now x1.48).
 # 2026-12-08, FMPC for the model of 2026-12-08 (was qp 2.0, qpsi 2.0, Nmpc 30, chi_max 0.40): replay of sc1-sc4 with the
 # identified plant, the pool force reconstructed from the STA runs T1-T3, the measured delays (pose 0.05 s, velocity
@@ -144,7 +146,7 @@ experiments:
 # hold_after: the experiment saves and stops this long after the end of the plan (15 s before; looked like it did not stop).
 # replan_ms: time budget of a replanning. 20 ms (closed_loop_sim, laptop) cut the retries that stretch the durations
 # after the first one on the vehicle (sc2, 2026-12-08: one try 27-36 ms, 'empuje insuficiente | corte por presupuesto').
-flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, vnom: 0.25, psi_chimax: 0.60, psiadj: 1,
+flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, vnom: 0.35, psi_chimax: 0.60, psiadj: 1,
                rr: 0.50, margin: 0.15, hold_after: 5.0, Nmpc: 20, replan_ms: 100.0,
                qp: 10.0, qv: 0.7, rw: 1.0, qpsi: 5.0, vpsi: 0.01, l1: 3.5, l2: 3.0, hold_end: 1, psi_blend: 2.0}
 # hold_end (flat_core, pool only): full heading weight on the final heading after the end of the plan; with the heading
