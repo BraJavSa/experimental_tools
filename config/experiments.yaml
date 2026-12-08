@@ -55,11 +55,11 @@ experiments:
     # start: centre of the figure, heading along the tangent at th = 0 (atan2(2 Ay, Ax)), at rest
 
   # scenarios of the paper: the positions of the simulation (arena 13 x 10 m, from (-1.5, -1.5)) are mapped onto the
-  # workspace (x 0.6713, y 0.8269); the obstacles keep the size of the paper and the hull radius and
+  # workspace (x 0.6713, y 0.8269); the obstacles keep their previous size (0.7 of the paper) and the hull radius and
   # the margin are not scaled. With the five obstacles of the paper the enlarged big circle (segment 3) and the
   # enlarged rectangle of segment 2 overlap at waypoint 3 and there is no corridor, so the pool scenario has four
-  # obstacles (two circles, two rectangles). Workspace of 2026-12-08 (tag 0.395 m): initial plan of sc2 75 s, minimum
-  # hull clearance 17.7 cm. The obstacles are virtual: the planner avoids them and they are added to the video in
+  # obstacles (two circles, two rectangles). Workspace of 2026-12-08 (tag 0.395 m), definitive model: initial plan
+  # of sc2 ~55 s. The obstacles are virtual: the planner avoids them and they are added to the video in
   # post-production.
   sc1:
     type: flat
@@ -74,15 +74,15 @@ experiments:
     case: 2
     start_psi: 0.0
     waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 7.028]]
-    circles: [[2.881, 2.687, 0.350], [4.045, 7.358, 0.450]]          # x, y, R
-    rectangles: [[5.583, 2.974, 0.50, 1.20, -0.299], [6.891, 6.373, 0.90, 0.60, 2.985]]    # cx, cy, a, b, theta
+    circles: [[2.881, 2.687, 0.245], [4.045, 7.358, 0.315]]          # x, y, R
+    rectangles: [[5.583, 2.974, 0.35, 0.84, -0.299], [6.891, 6.373, 0.63, 0.42, 2.985]]    # cx, cy, a, b, theta
   sc3:
     type: flat
     case: 3
     start_psi: 0.0
     waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 7.028]]
-    circles: [[2.881, 2.687, 0.350], [4.045, 7.358, 0.450]]
-    rectangles: [[5.583, 2.974, 0.50, 1.20, -0.299], [6.891, 6.373, 0.90, 0.60, 2.985]]
+    circles: [[2.881, 2.687, 0.245], [4.045, 7.358, 0.315]]
+    rectangles: [[5.583, 2.974, 0.35, 0.84, -0.299], [6.891, 6.373, 0.63, 0.42, 2.985]]
     # the operator pushes the vehicle at random instants
   sc4:
     type: flat
@@ -92,8 +92,8 @@ experiments:
     start_psi: 1.9057
     poi: [0.532, 4.961]
     waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 7.028]]
-    circles: [[2.881, 2.687, 0.350], [4.045, 7.358, 0.450]]
-    rectangles: [[5.583, 2.974, 0.50, 1.20, -0.299], [6.891, 6.373, 0.90, 0.60, 2.985]]
+    circles: [[2.881, 2.687, 0.245], [4.045, 7.358, 0.315]]
+    rectangles: [[5.583, 2.974, 0.35, 0.84, -0.299], [6.891, 6.373, 0.63, 0.42, 2.985]]
 
   # Super-Twisting SMC trajectory tracking (smc_full_actuated: T1-T3, centered in the pool workspace)
   # Semi-axes: those of the previous workspace (2.26314, 2.17305) mapped onto the workspace of 2026-12-08 (x1.3798, y1.4379).
@@ -155,11 +155,11 @@ flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, 
 # transition from 2 s before to 2 s after the slow interval instead
 
 # gains of the Super-Twisting SMC (passive Fossen/Slotine-Li form, tuned with Fossen EKF)
-# NOTE: T1-T3 of 2026-12-08 (17:00, reported in the paper) ran with the previous gains lam [0.55, 0.50, 1.00], phi_s 0.09
-# (this file had not been copied to the vehicle); the values below are not tested in the pool yet.
-# 2026-12-08, after T1 with the model of 2026-12-08 (2.76 cm): lam x2 and phi_s 0.09 -> 0.02 (was lam [0.55, 0.50, 1.00]).
-# The EKF velocity is 3.6 % below the derivative of its pose (~1.4 cm along-track lead / lam) and a ~0.7 N slowly varying
-# external force acts in the pool; replay of T1 (identified model, disturbance reconstructed from the run, measured delay
-# and noise): 2.53 -> 0.79 cm, 1.0 cm with twice the delay.
-sta_options: {lam: [1.10, 1.00, 2.00], k1: [0.16, 0.14, 0.45], k2: [0.045, 0.040, 0.15],
-              w_max: [0.25, 0.25, 0.80], phi_s: 0.02, kappa: 0.90, tau_alpha: 0.22}
+# lam x2 / phi_s 0.02 (tuned in a replay at the wrong scale) was never run in the pool and is dropped.
+# 2026-12-08, tag 0.395 m: the gains that ran in T1-T3 (lam [0.55, 0.50, 1.00], k1 [0.16, 0.14, 0.45], k2 [0.045, 0.040,
+# 0.15], w_max [0.25, 0.25, 0.80], phi_s 0.09) converted to the true scale. Before, lengths and forces were /1.58 with
+# the same masses, so the same closed loop in true units is: lam, kappa, tau_alpha and the yaw channel unchanged;
+# surge/sway k1 x sqrt(1.58), k2 x 1.58, w_max x 1.58, phi_s x 1.58. The model is the definitive one
+# (identification_20261208_195225).
+sta_options: {lam: [0.55, 0.50, 1.00], k1: [0.201, 0.176, 0.45], k2: [0.0711, 0.0632, 0.15],
+              w_max: [0.395, 0.395, 0.80], phi_s: [0.142, 0.142, 0.09], kappa: 0.90, tau_alpha: 0.22}

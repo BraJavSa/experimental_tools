@@ -13,9 +13,9 @@ import numpy as np
 import yaml
 
 # ---------------------------------------------------------------- model (positive damping coefficients)
-PAR = dict(m11=25.0, m22=26.2671, m33=0.9093, Xu=2.0913, Xuu=55.7856,
-           Yv=3.6207, Yvv=53.627, Nr=0.3845, Nrr=1.5039)
-K_POS, K_NEG = 7.5356, 4.7579                # thrust f = K_POS mu|mu| (mu >= 0), K_NEG mu|mu| (mu < 0) [N]
+PAR = dict(m11=25.0, m22=25.5622, m33=1.3938, Xu=1.5071, Xuu=37.0755,
+           Yv=2.6847, Yvv=33.5549, Nr=0.4533, Nrr=2.5322)
+K_POS, K_NEG = 11.9603, 7.7212                # thrust f = K_POS mu|mu| (mu >= 0), K_NEG mu|mu| (mu < 0) [N]
 T_MAX, T_MIN = K_POS, -K_NEG                # thrust at mu = +-1 [N]
 THR_MIN = 0.0                               # the thrust model has no dead zone
 # FRD body frame (+x forward, +y right, +z down, +r clockwise): RF, LF, RB, LB
@@ -364,7 +364,7 @@ class STAController:
         self.k1 = np.asarray(opt.get('k1', [0.16, 0.14, 0.45]), dtype=float)
         self.k2 = np.asarray(opt.get('k2', [0.045, 0.040, 0.15]), dtype=float)
         self.w_max = np.asarray(opt.get('w_max', [0.25, 0.25, 0.80]), dtype=float)
-        self.phi_s = float(opt.get('phi_s', 0.09))
+        self.phi_s = np.asarray(opt.get('phi_s', 0.09), dtype=float)   # scalar or per axis (u, v, r)
         self.kappa = float(opt.get('kappa', 0.90))
         self.tau_alpha = float(opt.get('tau_alpha', 0.22))
         self.w = np.zeros(3, dtype=float)
@@ -394,7 +394,7 @@ class STAController:
         epsdot = Jt @ edot - S @ eps
         dnud = Jt @ ddeta_d - S @ (Jt @ deta_d) + self.lam * epsdot
 
-        sgn = np.tanh(s / self.phi_s) if self.phi_s > 0.0 else np.sign(s)
+        sgn = np.tanh(s / self.phi_s) if np.all(self.phi_s > 0.0) else np.sign(s)
         w_used = self.w.copy()
         gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * sgn) + w_used
         tau = M * gamma + damping_passive(nu, nud)
