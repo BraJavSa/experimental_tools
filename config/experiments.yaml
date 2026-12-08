@@ -161,5 +161,14 @@ flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, 
 # the same masses, so the same closed loop in true units is: lam, kappa, tau_alpha and the yaw channel unchanged;
 # surge/sway k1 x sqrt(1.58), k2 x 1.58, w_max x 1.58, phi_s x 1.58. The model is the definitive one
 # (joint fit identification_20261208_195225 + joystick_20261208_205952).
-sta_options: {lam: [0.55, 0.50, 1.00], k1: [0.201, 0.176, 0.45], k2: [0.0711, 0.0632, 0.15],
-              w_max: [0.395, 0.395, 0.80], phi_s: [0.142, 0.142, 0.09], kappa: 0.90, tau_alpha: 0.22}
+# T1 of 2026-12-08 22:18 with those gains (verified from the logged w): 4.4 cm RMSE, almost all a constant along-track
+# lead of 3.6 cm: the EKF speed is 8 % below the derivative of its pose (~100 ms late), and with s ~ 0 the position
+# loop settles at eps = (speed bias) / lam. Replay of that run (joint model, disturbance reconstructed from the run,
+# 0.1 s delay, EKF speed x0.918; reproduces 4.8 cm and the 4.0 cm lead): lam x3 in surge/sway, k1 x1.5 and
+# phi_s x0.5 in surge/sway -> 1.45 cm; 2.0 cm with 0.2 s delay and speed x0.88, 2.2 cm with 0.4 s delay. The yaw
+# channel is kept: lam_r x2.5 oscillates in yaw with 0.3 s delay. Previous: lam [0.55, 0.50, 1.00], k1 [0.201,
+# 0.176, 0.45], phi_s [0.142, 0.142, 0.09].
+# EKF with the unknown-acceleration states (direct_usv_fusion.py q_dist, Dec 8): speed bias 8 % -> 0.5 %; the same
+# replay with that velocity: these gains 0.67 cm (previous gains 3.3 cm), 0.9 cm with 0.2 s delay.
+sta_options: {lam: [1.65, 1.50, 1.00], k1: [0.30, 0.26, 0.45], k2: [0.0711, 0.0632, 0.15],
+              w_max: [0.395, 0.395, 0.80], phi_s: [0.071, 0.071, 0.09], kappa: 0.90, tau_alpha: 0.22}
