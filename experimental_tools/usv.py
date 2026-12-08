@@ -13,9 +13,9 @@ import numpy as np
 import yaml
 
 # ---------------------------------------------------------------- model (positive damping coefficients)
-PAR = dict(m11=22.0686, m22=21.8039, m33=0.713, Xu=1.5484, Xuu=33.6047,
-           Yv=2.4308, Yvv=32.3963, Nr=0.1545, Nrr=1.3448)
-K_POS, K_NEG = 8.4925, 4.2175                # thrust f = K_POS mu|mu| (mu >= 0), K_NEG mu|mu| (mu < 0) [N]
+PAR = dict(m11=25.0, m22=26.2671, m33=0.9093, Xu=2.0913, Xuu=55.7856,
+           Yv=3.6207, Yvv=53.627, Nr=0.3845, Nrr=1.5039)
+K_POS, K_NEG = 7.5356, 4.7579                # thrust f = K_POS mu|mu| (mu >= 0), K_NEG mu|mu| (mu < 0) [N]
 T_MAX, T_MIN = K_POS, -K_NEG                # thrust at mu = +-1 [N]
 THR_MIN = 0.0                               # the thrust model has no dead zone
 # FRD body frame (+x forward, +y right, +z down, +r clockwise): RF, LF, RB, LB
