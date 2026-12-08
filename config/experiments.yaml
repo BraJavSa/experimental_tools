@@ -138,8 +138,14 @@ experiments:
 # 0.12 s) and velocity noise: position RMSE 1.0-1.2 -> 0.8 cm, pushes 2.4 -> 1.7 cm (max 9.8 -> 6.6 cm), stable up to
 # 2.5x the delay (qp 20 gave 0.5 cm but oscillated at 3x; the faster observer l1 6, l2 9 oscillated at 2x). Nmpc 20
 # tracks exactly as 30 with a third of the solve time (sc1 on the vehicle, Dec 7: MPC up to 27.6 ms of the 33 ms period).
+# rr, margin: the enlargement of the obstacles (hull radius + margin, 0.50 + 0.15 m in the simulations) is halved, like
+# the pool scenario with respect to the simulated arena (2026-12-08, the safety zone in RViz was too wide): 0.25 + 0.075 m.
+# The obstacles are virtual, so the real hull (half-width 0.38 m) may overlap their drawing by a few cm. Replay: sc2 and
+# sc4 54 s without stretching (94 s before), position RMSE 0.9-1.0 cm, |mu| up to 0.96.
+# replan_ms: time budget of a replanning. 20 ms (closed_loop_sim, laptop) cut the retries that stretch the durations
+# after the first one on the vehicle (sc2, 2026-12-08: one try 27-36 ms, 'empuje insuficiente | corte por presupuesto').
 flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, vnom: 0.25, psi_chimax: 0.60, psiadj: 1,
-               rr: 0.50, margin: 0.15, hold_after: 15.0, Nmpc: 20,
+               rr: 0.25, margin: 0.075, hold_after: 15.0, Nmpc: 20, replan_ms: 100.0,
                qp: 10.0, qv: 0.7, rw: 1.0, qpsi: 5.0, vpsi: 0.01, l1: 3.5, l2: 3.0, hold_end: 1, psi_blend: 2.0}
 # hold_end (flat_core, pool only): full heading weight on the final heading after the end of the plan; with the heading
 # weight (plan speed / vpsi)^2 the heading is free once the plan stops (sc1, Dec 2026: drifted 0.9 rad after the end).

@@ -33,6 +33,9 @@ struct Opt {   // defaults of closed_loop_sim (cases 1-3)
   int psiadj = 1, pdist = 0;
   double rr = 0.50, margin = 0.15;
   double hold_after = 15.0;                                // the experiment ends this long after the end of the plan [s]
+  // time budget of one replanning (stops the retries that stretch the durations when thrust is short). closed_loop_sim:
+  // 20 ms on the laptop; one retry takes ~30 ms on the vehicle (sc2, Dec 2026), so 20 ms allowed only the first try
+  double replan_ms = 20.0;
   int poi = 0; double poi_x = 0.0, poi_y = 0.0;            // heading looks at a fixed point (closed_loop_sim --poi x,y)
   // heading weight of the FMPC: closed_loop_sim uses (plan speed / vpsi)^2 (free heading when the plan is slow or has
   // ended). In the pool the yaw model is poor and the free heading drifted (sc1, Dec 2026: 0.9 rad after the end).
@@ -170,6 +173,7 @@ int fc_set(void* h, const char* key, double v) {
   else if (k == "poi") o.poi = int(v); else if (k == "poi_x") o.poi_x = v; else if (k == "poi_y") o.poi_y = v;
   else if (k == "wpsi_min") o.wpsi_min = v; else if (k == "hold_end") o.hold_end = int(v);
   else if (k == "psi_blend") o.psi_blend = v;
+  else if (k == "replan_ms") o.replan_ms = v;
   else return 0;
   return 1;
 }
@@ -185,6 +189,7 @@ int fc_start(void* h, double x, double y, double psi, double* info) {
   c->W[0] = {x, y};
   c->prm.solver = "proxqp"; c->prm.chi_max = o.chi_max; c->prm.vnom = o.vnom; c->prm.scp_iters = o.scp;
   c->prm.ramp_w = o.rampw; c->prm.ramp_split = o.rampsplit; c->prm.ramp_a = o.rampa; c->prm.rr = o.rr; c->prm.margin = o.margin;
+  c->prm.replan_ms = o.replan_ms;
   c->pl = std::make_unique<Planner>(c->prm, c->obs, c->W);
   c->mp = usvmpc::Params(); c->mp.N = o.Nmpc; c->mp.dt = 1.0 / 30.0; c->mp.qp = o.qp; c->mp.qv = o.qv; c->mp.r = o.rw;
   c->mp.solver = "proxqp"; c->mp.qpsi = o.qpsi; c->mp.kappa = o.kappa;
