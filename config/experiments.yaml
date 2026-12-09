@@ -105,10 +105,10 @@ experiments:
     center: [5.584, 4.927]
     Ax: 3.1227
     Ay: 3.1246
-    period: 85.0
-    duration: 85.0
+    period: 45.0        # faster (was 85): sim with the identified plant |mu| max 0.79 (85 s ran at 0.34 in the pool)
+    duration: 45.0
     psi_amp: 0.7853981634      # pi / 4
-    psi_period: 42.5
+    psi_period: 22.5    # two heading oscillations per lap
     start_offset: [-0.4, 0.3, -0.35]
   t2:
     type: sta
@@ -117,8 +117,8 @@ experiments:
     center: [5.584, 4.927]
     Ax: 3.1227
     Ay: 3.1246
-    period: 115.0
-    duration: 115.0
+    period: 85.0        # faster (was 115): sim with the identified plant |mu| max 0.79 (115 s ran at 0.62 in the pool)
+    duration: 85.0
     start_offset: [-0.4, 0.3, -0.35]
   t3:
     type: sta
@@ -172,5 +172,8 @@ flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, 
 # 0.176, 0.45], phi_s [0.142, 0.142, 0.09].
 # EKF with the unknown-acceleration states (direct_usv_fusion.py q_dist, Dec 8): speed bias 8 % -> 0.5 %; the same
 # replay with that velocity: these gains 0.67 cm (previous gains 3.3 cm), 0.9 cm with 0.2 s delay.
-sta_options: {lam: [1.65, 1.50, 1.00], k1: [0.30, 0.26, 0.45], k2: [0.0711, 0.0632, 0.15],
+# 2026-12-09: T1 45 s and T2 85 s (faster). The model-mismatch rate of T1 rises to (0.030, 0.021, 0.010) (sim, -20 %
+# damping), above the L (0.021, 0.018, 0.044) admitted by k2 [0.0711, 0.0632, 0.15]; k2 surge/sway x1.5 -> admits
+# L (0.030, 0.024, 0.044). Full worst case (mismatch + pool disturbances) would need k2 ~ (0.21, 0.16, 0.16): too noisy.
+sta_options: {lam: [1.65, 1.50, 1.00], k1: [0.30, 0.26, 0.45], k2: [0.11, 0.09, 0.15],
               w_max: [0.395, 0.395, 0.80], phi_s: [0.071, 0.071, 0.09], kappa: 0.90, tau_alpha: 0.22}
