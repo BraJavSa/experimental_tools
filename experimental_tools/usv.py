@@ -396,7 +396,7 @@ class STAController:
         sgn = np.tanh(s / self.phi_s) if np.all(self.phi_s > 0.0) else np.sign(s)
         w_used = self.w.copy()
         gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * sgn) + w_used
-        tau = M * gamma + damping(nu)          # N(nu) = C(nu) nu + D(nu) nu, as in the paper (was C(nu) nu_d + D(nu) nu_d until 2026-12-09)
+        tau = M * gamma + damping_passive(nu, nud)   # C(nu) nu_d + D(nu) nu_d (tested C(nu) nu + D(nu) nu on 2026-12-09: ~2 mm worse in sim)
 
         # No filter and no scaling on tau: the only limit is the thrust range; the filter acts on each thrust
         # Minimum-norm allocation, shifted along the null space of B (B @ 1 = 0, tau unchanged) by the smallest
