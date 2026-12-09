@@ -101,7 +101,7 @@ experiments:
     type: sta
     tag: T1
     shape: circle
-    center: [5.584, 4.927]
+    center: [4.384, 4.927]
     Ax: 3.1227
     Ay: 3.1246
     period: 45.0        # faster (was 85): sim with the identified plant |mu| max 0.79 (85 s ran at 0.34 in the pool)
