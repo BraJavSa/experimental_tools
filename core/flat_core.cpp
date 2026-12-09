@@ -45,6 +45,9 @@ struct Opt {   // defaults of closed_loop_sim (cases 1-3)
   // (sc2 in the pool: 2 rad at waypoint 3); psi_blend > 0 replaces the hold by a quintic transition from the heading
   // psi_blend seconds before the slow interval to the heading psi_blend seconds after it (0: as closed_loop_sim)
   double psi_blend = 0.0;
+  // vfrac > 0: the nominal speed of the initial durations is vfrac x the top surge speed of the model at the thruster
+  // limits (vnom is then ignored); the plan is stretched only if it asks for more thrust than chi_max allows
+  double vfrac = 0.0;
 };
 
 struct PsiRef {   // heading reference sampled at 30 Hz (same as closed_loop_sim)
@@ -134,7 +137,7 @@ struct Core {
   Opt o; Params prm; std::vector<Obstacle> obs; std::vector<Vec2> W;
   std::unique_ptr<Planner> pl; std::unique_ptr<usvmpc::FlatMPC> mpc; usvmpc::Params mp; Alloc AL;
   Plan A, Pn; PsiRef psi, psiN; bool pend = false; double t_act = 0, last_replan = -1e9, psi_dl = 0.0;
-  bool started = false; double psi_meas = 0.0;              // unwrapped measured heading
+  bool started = false; double psi_meas = 0.0, umax = 0.0;  // unwrapped measured heading; top surge speed (vfrac)
   V3 sdh{0, 0, 0}, dsg{0, 0, 0}, dhat{0, 0, 0}; bool obs_init = false;
   int plan_version = 0; std::string msg;
 };
@@ -173,6 +176,7 @@ int fc_set(void* h, const char* key, double v) {
   else if (k == "poi") o.poi = int(v); else if (k == "poi_x") o.poi_x = v; else if (k == "poi_y") o.poi_y = v;
   else if (k == "wpsi_min") o.wpsi_min = v; else if (k == "hold_end") o.hold_end = int(v);
   else if (k == "psi_blend") o.psi_blend = v;
+  else if (k == "vfrac") o.vfrac = v;
   else if (k == "replan_ms") o.replan_ms = v;
   else return 0;
   return 1;
@@ -187,7 +191,19 @@ const char* fc_message(void* h) { return static_cast<Core*>(h)->msg.c_str(); }
 int fc_start(void* h, double x, double y, double psi, double* info) {
   auto* c = static_cast<Core*>(h); auto& o = c->o;
   c->W[0] = {x, y};
-  c->prm.solver = "proxqp"; c->prm.chi_max = o.chi_max; c->prm.vnom = o.vnom; c->prm.scp_iters = o.scp;
+  double vnom = o.vnom;
+  if (o.vfrac > 0.0) {
+    // top surge speed: largest u whose damping force (Xu + Xuu |u|) u is realizable, chi = spread of B+ tau / range <= 1
+    auto chi_u = [&](double u) {
+      const double tx = (PAR_A.Xu + PAR_A.Xuu * std::abs(u)) * u; double mn = 1e18, mx = -1e18;
+      for (int q = 0; q < 4; ++q) { const double f = c->AL.Bp[q][0] * tx; mn = std::min(mn, f); mx = std::max(mx, f); }
+      return (mx - mn) / (T_MAX - T_MIN);
+    };
+    double lo = 0.0, hi = 5.0;
+    for (int i = 0; i < 60; ++i) { const double m = 0.5 * (lo + hi); (chi_u(m) <= 1.0 ? lo : hi) = m; }
+    c->umax = lo; vnom = o.vfrac * lo;
+  }
+  c->prm.solver = "proxqp"; c->prm.chi_max = o.chi_max; c->prm.vnom = vnom; c->prm.scp_iters = o.scp;
   c->prm.ramp_w = o.rampw; c->prm.ramp_split = o.rampsplit; c->prm.ramp_a = o.rampa; c->prm.rr = o.rr; c->prm.margin = o.margin;
   c->prm.replan_ms = o.replan_ms;
   c->pl = std::make_unique<Planner>(c->prm, c->obs, c->W);
@@ -199,7 +215,8 @@ int fc_start(void* h, double x, double y, double psi, double* info) {
   info[0] = i0.ok ? c->A.total() : 0.0; info[1] = i0.ms_total; info[2] = i0.t_scale;
   if (!i0.ok) { c->msg = "initial plan failed: " + i0.msg; return 0; }
   c->psi_meas = psi; c->psi = build_psi(c->A, 0.0, psi, 8.0, o);
-  c->started = true; c->plan_version = 1; c->msg = "ok";
+  c->started = true; c->plan_version = 1;
+  c->msg = o.vfrac > 0.0 ? "ok (top surge speed " + std::to_string(c->umax) + " m/s, vnom " + std::to_string(vnom) + " m/s)" : "ok";
   return 1;
 }
 

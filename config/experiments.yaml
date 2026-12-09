@@ -65,7 +65,6 @@ experiments:
     type: flat
     case: 1
     start_psi: 0.0
-    flat_options: {vnom: 0.28}   # long free segments: the minimum-jerk plan peaks at ~1.5 vnom (0.20 x1.41, see vnom)
     waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 7.028]]
     circles: []
     rectangles: []
@@ -148,7 +147,10 @@ experiments:
 # hold_after: the experiment saves and stops this long after the end of the plan (15 s before; looked like it did not stop).
 # replan_ms: time budget of a replanning. 20 ms (closed_loop_sim, laptop) cut the retries that stretch the durations
 # after the first one on the vehicle (sc2, 2026-12-08: one try 27-36 ms, 'empuje insuficiente | corte por presupuesto').
-flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, vnom: 0.35, psi_chimax: 0.60, psiadj: 1,
+# 2026-12-09: initial durations from vfrac x top surge speed of the model (0.66 m/s at the thruster limits); chi_max 1.0
+# = only the physical limit (thrust spread <= full range [Tmin, Tmax], realizable with the null-space shift). Before:
+# chi_max 0.70, vnom 0.35 (sc1 0.28)
+flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 1.0, vfrac: 0.70, vnom: 0.35, psi_chimax: 0.60, psiadj: 1,
                rr: 0.50, margin: 0.15, hold_after: 5.0, Nmpc: 20, replan_ms: 100.0,
                qp: 10.0, qv: 0.7, rw: 1.0, qpsi: 5.0, vpsi: 0.01, l1: 3.5, l2: 3.0, hold_end: 1, psi_blend: 2.0}
 # hold_end (flat_core, pool only): full heading weight on the final heading after the end of the plan; with the heading

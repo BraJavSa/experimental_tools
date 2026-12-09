@@ -36,6 +36,7 @@ class FlatExperiment(Node):
         self.declare_parameter('config', '')
         self.declare_parameter('out_dir', '')
         self.declare_parameter('max_start_dist', 0.30)
+        self.declare_parameter('vfrac', -1.0)     # > 0: overrides flat_options vfrac (fraction of the top surge speed)
         self.cfg = usv.load_config(self.get_parameter('config').value)
         self.name = self.get_parameter('experiment').value
         self.exp = self.cfg['experiments'][self.name]
@@ -45,6 +46,10 @@ class FlatExperiment(Node):
         self.out.mkdir(parents=True, exist_ok=True)
         self.opt = dict(self.cfg.get('flat_options', {}))
         self.opt.update(self.exp.get('flat_options', {}))      # options of this experiment
+        vf = float(self.get_parameter('vfrac').value)
+        if vf > 0.0:
+            self.opt['vfrac'] = vf
+        self.get_logger().info(f"vfrac = {self.opt.get('vfrac', 0.0)} (fraction of the top surge speed for the initial durations)")
         self.poi = self.exp.get('poi')                          # heading looks at this point (x, y) of the pool frame
         if self.poi:
             self.opt.update(poi=1, poi_x=self.poi[0], poi_y=self.poi[1])

@@ -9,7 +9,9 @@ with fixed scales and full experiment history from t = 0:
   4. Applied Control Actions: tau_u, tau_v, tau_r
 
 Usage (on the PC):
-  ros2 run experimental_tools live_plotter.py [duration_s]   # default duration_s = 90 (use 120 for T2, 210 for T3)
+  ros2 run experimental_tools live_plotter.py t1            # time axis = duration of t1 in experiments.yaml (t1 | t2 | t3)
+  ros2 run experimental_tools live_plotter.py 60            # or an explicit time axis [s]
+  (without argument: 90 s; the axis grows if the run lasts longer)
 """
 import os
 import sys
@@ -81,9 +83,26 @@ class LivePlotterNode(Node):
             self.tr.append(tr)
 
 
+def window_from_arg(arg: str) -> float:
+    """Time axis [s]: a number, or the name of an experiment of experiments.yaml (its duration, else its period)."""
+    if not arg:
+        return 90.0
+    try:
+        return float(arg)
+    except ValueError:
+        pass
+    try:
+        from experimental_tools import usv
+        exp = usv.load_config()['experiments'][arg.lower()]
+        return float(exp.get('duration', exp.get('period', 90.0)))
+    except Exception as e:  # noqa: BLE001
+        print(f'live_plotter: cannot read the duration of {arg} ({e}); using 90 s')
+        return 90.0
+
+
 def main():
     os.environ.setdefault('ROS_DOMAIN_ID', '0')
-    t_window = float(sys.argv[1]) if len(sys.argv) > 1 else 90.0
+    t_window = window_from_arg(sys.argv[1] if len(sys.argv) > 1 else '')
 
     rclpy.init()
     node = LivePlotterNode()
