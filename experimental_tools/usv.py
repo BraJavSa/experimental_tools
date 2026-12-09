@@ -414,8 +414,12 @@ class STAController:
         if scaled:
             tau = tau * (lim / spread)
 
-        # Smooth minimum-norm allocation (no discontinuous deadzone-jumping lambda flips)
+        # Minimum-norm allocation, shifted along the null space of B (B @ 1 = 0, tau unchanged) by the smallest
+        # lambda that brings the thrusts into [T_MIN, T_MAX] (possible whenever the spread fits, ensured above)
         f0 = BP @ tau
+        lo, hi = T_MIN - f0.min(), T_MAX - f0.max()
+        if lo <= hi:
+            f0 = f0 + min(max(0.0, lo), hi)
         f_cmd = np.clip(f0, T_MIN, T_MAX)
         ok_alloc = bool(np.all((f0 >= T_MIN) & (f0 <= T_MAX)))
         mu = np.array([mu_from_thrust(v) for v in f_cmd], dtype=float)
