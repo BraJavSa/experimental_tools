@@ -113,7 +113,7 @@ experiments:
     type: sta
     tag: T2
     shape: figure8
-    center: [5.584, 4.927]
+    center: [4.384, 4.927]
     Ax: 3.1227
     Ay: 3.1246
     period: 85.0        # faster (was 115): sim with the identified plant |mu| max 0.79 (115 s ran at 0.62 in the pool)
@@ -123,7 +123,7 @@ experiments:
     type: sta
     tag: T3
     shape: lissajous
-    center: [5.584, 4.927]
+    center: [4.384, 4.927]
     Ax: 3.1227
     Ay: 3.1246
     # 120 s (was 200 s, user request): peak speed 0.59 m/s (was 0.35). Simulation with the joint model, 0.1 s delay and a
@@ -150,9 +150,14 @@ experiments:
 # 2026-12-09: initial durations from vfrac x top surge speed of the model (0.66 m/s at the thruster limits); chi_max 1.0
 # = only the physical limit (thrust spread <= full range [Tmin, Tmax], realizable with the null-space shift). Before:
 # chi_max 0.70, vnom 0.35 (sc1 0.28)
-flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 1.0, vfrac: 0.70, vnom: 0.35, psi_chimax: 0.60, psiadj: 1,
+# 2026-12-09 FMPC: sc1 real (before the camera fix) 7.4 cm, sway force oscillating +-20 N at ~0.5 Hz, 8 % saturated;
+# replay (model of 2026-12-09, lumped force of T1/T3, scratchpad fm/fsim9.py) reproduces it with ~0.30/0.35 s delay
+# (pose/velocity). At that delay vfrac 0.70 + chi_max 1.0 saturates 37-45 % of the time. vfrac 0.50, observer
+# l2 3.0 -> 1.5 and rw 1.0 -> 3.0: sc1 5.4 / sc2 5.1 cm, no saturation and no replanning even at 0.40 s
+# (before: 13.7 cm, 17 replannings); 3.7 cm at 0.30 s with qv 3.0 instead of rw 3.0 but not robust to 0.40 s.
+flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 1.0, vfrac: 0.50, vnom: 0.35, psi_chimax: 0.60, psiadj: 1,
                rr: 0.50, margin: 0.15, hold_after: 5.0, Nmpc: 20, replan_ms: 100.0,
-               qp: 10.0, qv: 0.7, rw: 1.0, qpsi: 5.0, vpsi: 0.01, l1: 3.5, l2: 3.0, hold_end: 1, psi_blend: 2.0}
+               qp: 10.0, qv: 0.7, rw: 3.0, qpsi: 5.0, vpsi: 0.01, l1: 3.5, l2: 1.5, hold_end: 1, psi_blend: 2.0}
 # hold_end (flat_core, pool only): full heading weight on the final heading after the end of the plan; with the heading
 # weight (plan speed / vpsi)^2 the heading is free once the plan stops (sc1, Dec 2026: drifted 0.9 rad after the end).
 # psi_blend: at sharp corners the plan nearly stops and the heading of its velocity jumped (2 rad in sc2); quintic
@@ -177,5 +182,10 @@ flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 1.0, v
 # 2026-12-09: T1 45 s and T2 85 s (faster). The model-mismatch rate of T1 rises to (0.030, 0.021, 0.010) (sim, -20 %
 # damping), above the L (0.021, 0.018, 0.044) admitted by k2 [0.0711, 0.0632, 0.15]; k2 surge/sway x1.5 -> admits
 # L (0.030, 0.024, 0.044). Full worst case (mismatch + pool disturbances) would need k2 ~ (0.21, 0.16, 0.16): too noisy.
+# 2026-12-09 (T1 45 s, new camera pose): 5.6 cm RMSE, |mu| 0.94; replay with the model of 2026-12-09 and the lumped
+# force reconstructed from that run (3.4 N rms) reproduces it with 0.35 s of effective delay. The thrust filter
+# (f_alpha 0.22 = 0.13 s) adds lag: f_alpha 0.5 (0.05 s) and half the surge/sway boundary layer -> 3.5 vs 4.5 cm (0.3 s),
+# 2.6 vs 3.5 cm (0.2 s); larger lam, k1 or k2 saturate the thrusters (|mu| -> 1). Previous: phi_s [0.071, 0.071, 0.09],
+# f_alpha 0.22.
 sta_options: {lam: [1.65, 1.50, 1.00], k1: [0.30, 0.26, 0.45], k2: [0.11, 0.09, 0.15],
-              w_max: [0.395, 0.395, 0.80], phi_s: [0.071, 0.071, 0.09], f_alpha: 0.22}   # 2026-12-09: no tau filter/scaling, filter on each thrust
+              w_max: [0.395, 0.395, 0.80], phi_s: [0.036, 0.036, 0.09], f_alpha: 0.5}
