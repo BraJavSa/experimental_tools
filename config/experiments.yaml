@@ -176,4 +176,4 @@ flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.70, 
 # damping), above the L (0.021, 0.018, 0.044) admitted by k2 [0.0711, 0.0632, 0.15]; k2 surge/sway x1.5 -> admits
 # L (0.030, 0.024, 0.044). Full worst case (mismatch + pool disturbances) would need k2 ~ (0.21, 0.16, 0.16): too noisy.
 sta_options: {lam: [1.65, 1.50, 1.00], k1: [0.30, 0.26, 0.45], k2: [0.11, 0.09, 0.15],
-              w_max: [0.395, 0.395, 0.80], phi_s: [0.071, 0.071, 0.09], kappa: 0.90, tau_alpha: 0.22}
+              w_max: [0.395, 0.395, 0.80], phi_s: [0.071, 0.071, 0.09], f_alpha: 0.22}   # 2026-12-09: no tau filter/scaling, filter on each thrust

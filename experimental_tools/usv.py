@@ -354,8 +354,8 @@ class STAController:
 
     e = eta_d - eta (heading wrapped),  eps = J^T e,  nu_d = J^T deta_d + Lambda eps,  s = nu - nu_d
     gamma = dnu_d - K1 |s|^(1/2) sgn(s) + w,   dw = -K2 sgn(s),   tau = M gamma + C(nu) nu + D(nu) nu
-    Uses optional smooth boundary layer tanh(s / phi_s), proportional thrust scaling, and conditional anti-windup
-    for robustness against real-world camera velocity lag (~300 ms) and thruster dynamics.
+    Uses an optional boundary layer tanh(s / phi_s) and conditional anti-windup of w. Allocation: minimum norm shifted
+    along the null space of B into the thrust range, then clipped (no tau filter, no tau scaling since 2026-12-09); first-order filter of each thrust.
     """
 
     def __init__(self, opt=None):
@@ -365,14 +365,13 @@ class STAController:
         self.k2 = np.asarray(opt.get('k2', [0.045, 0.040, 0.15]), dtype=float)
         self.w_max = np.asarray(opt.get('w_max', [0.25, 0.25, 0.80]), dtype=float)
         self.phi_s = np.asarray(opt.get('phi_s', 0.09), dtype=float)   # scalar or per axis (u, v, r)
-        self.kappa = float(opt.get('kappa', 0.90))
-        self.tau_alpha = float(opt.get('tau_alpha', 0.22))
+        self.f_alpha = float(opt.get('f_alpha', 0.22))                 # first-order filter of each thrust (30 Hz: ~0.13 s)
         self.w = np.zeros(3, dtype=float)
-        self.tau_filt = None
+        self.f_filt = None
 
     def reset(self):
         self.w[:] = 0.0
-        self.tau_filt = None
+        self.f_filt = None
 
     def step(self, eta, nu, eta_d, deta_d, ddeta_d, dt):
         """Compute one control step. Returns mu (4,), f_actual (4,), tau_actual (3,), e (3,), s (3,), w_used (3,)."""
@@ -397,37 +396,28 @@ class STAController:
         sgn = np.tanh(s / self.phi_s) if np.all(self.phi_s > 0.0) else np.sign(s)
         w_used = self.w.copy()
         gamma = dnud - self.k1 * (np.sqrt(np.abs(s)) * sgn) + w_used
-        tau = M * gamma + damping_passive(nu, nud)
+        tau = M * gamma + damping(nu)          # N(nu) = C(nu) nu + D(nu) nu, as in the paper (was C(nu) nu_d + D(nu) nu_d until 2026-12-09)
 
-        # Gentle low-pass on generalized forces to suppress 0.6 Hz velocity-noise jitter
-        if 0.0 < self.tau_alpha < 1.0:
-            self.tau_filt = tau.copy() if self.tau_filt is None else (
-                (1.0 - self.tau_alpha) * self.tau_filt + self.tau_alpha * tau
-            )
-            tau = self.tau_filt.copy()
-
-        # Proportional thrust-spread limiting preserves force direction under saturation
-        f0 = BP @ tau
-        spread = float(f0.max() - f0.min())
-        lim = self.kappa * (T_MAX - T_MIN)
-        scaled = spread > lim
-        if scaled:
-            tau = tau * (lim / spread)
-
+        # No filter and no scaling on tau: the only limit is the thrust range; the filter acts on each thrust
         # Minimum-norm allocation, shifted along the null space of B (B @ 1 = 0, tau unchanged) by the smallest
-        # lambda that brings the thrusts into [T_MIN, T_MAX] (possible whenever the spread fits, ensured above)
+        # lambda that brings the thrusts into [T_MIN, T_MAX] when the spread fits; otherwise they are clipped
         f0 = BP @ tau
         lo, hi = T_MIN - f0.min(), T_MAX - f0.max()
         if lo <= hi:
             f0 = f0 + min(max(0.0, lo), hi)
         f_cmd = np.clip(f0, T_MIN, T_MAX)
         ok_alloc = bool(np.all((f0 >= T_MIN) & (f0 <= T_MAX)))
+        # First-order filter of each thrust (a convex combination, so it stays inside [T_MIN, T_MAX])
+        if 0.0 < self.f_alpha < 1.0:
+            self.f_filt = f_cmd.copy() if self.f_filt is None else (
+                (1.0 - self.f_alpha) * self.f_filt + self.f_alpha * f_cmd)
+            f_cmd = self.f_filt.copy()
         mu = np.array([mu_from_thrust(v) for v in f_cmd], dtype=float)
         f_actual = np.array([thrust_from_mu(m) for m in mu], dtype=float)
         tau_actual = B @ f_actual
 
         # Conditional integration (anti-windup): pause w update when saturated
-        is_sat = scaled or (not ok_alloc) or bool(np.any(np.abs(mu) >= 0.98))
+        is_sat = (not ok_alloc) or bool(np.any(np.abs(mu) >= 0.98))
         if not is_sat:
             self.w = np.clip(self.w - self.k2 * sgn * dt, -self.w_max, self.w_max)
         return mu, f_actual, tau_actual, e, s, w_used
