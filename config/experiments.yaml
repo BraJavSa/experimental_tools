@@ -65,21 +65,21 @@ experiments:
     type: flat
     case: 1
     start_psi: 0.0
-    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 6.428]]
+    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [1.200, 8.428]]
     circles: []
     rectangles: []
   sc2:
     type: flat
     case: 2
     start_psi: 0.0
-    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 6.428]]
+    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [1.200, 8.428]]
     circles: [[2.881, 2.687, 0.245], [4.045, 7.358, 0.315]]          # x, y, R
     rectangles: [[5.583, 2.974, 0.35, 0.84, -0.299], [6.891, 6.373, 0.63, 0.42, 2.985]]    # cx, cy, a, b, theta
   sc3:
     type: flat
     case: 3
     start_psi: 0.0
-    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 6.428]]
+    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [1.200, 8.428]]
     circles: [[2.881, 2.687, 0.245], [4.045, 7.358, 0.315]]
     rectangles: [[5.583, 2.974, 0.35, 0.84, -0.299], [6.891, 6.373, 0.63, 0.42, 2.985]]
     # the operator pushes the vehicle at random instants
@@ -90,7 +90,7 @@ experiments:
     # left edge of the workspace); the vehicle starts already looking at it
     start_psi: 1.9057
     poi: [0.532, 4.961]
-    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [2.546, 6.428]]
+    waypoints: [[1.539, 2.067], [4.224, 3.307], [6.909, 2.480], [8.251, 5.374], [5.566, 7.442], [1.200, 8.428]]
     circles: [[2.881, 2.687, 0.245], [4.045, 7.358, 0.315]]
     rectangles: [[5.583, 2.974, 0.35, 0.84, -0.299], [6.891, 6.373, 0.63, 0.42, 2.985]]
 
@@ -178,7 +178,7 @@ experiments:
 # l1^2 = 4 l2), rw 2, qpsi 10: 2.4 cm, 1.5 deg (2.8 cm with x1.5 disturbance, 3.8 cm with 0.25 s velocity delay).
 # rw 1 or l1 8, l2 16 are 0.3-0.5 cm better nominally but chatter with 0.25 s delay. Previous: rw 3, qpsi 5, l1 3.5, l2 1.5.
 flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.85, vfrac: 0.50, vnom: 0.35, psi_chimax: 0.60, psiadj: 1,
-               rr: 0.50, margin: 0.15, hold_after: 5.0, Nmpc: 20, replan_ms: 100.0,
+               rr: 0.50, margin: 0.15, hold_after: 0.0, Nmpc: 20, replan_ms: 100.0,
                qp: 10.0, qv: 0.7, rw: 2.0, qpsi: 10.0, vpsi: 0.01, l1: 6.0, l2: 9.0, hold_end: 1, psi_blend: 2.0,
                psi_last: 1}
 # hold_end (flat_core, pool only): full heading weight on the final heading after the end of the plan; with the heading
