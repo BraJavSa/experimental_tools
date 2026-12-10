@@ -10,7 +10,7 @@ Six live subplots with the full history from t = 0 (same window size and style a
   6. Disturbance estimated by the observer (body frame)
 
 It subscribes to /usv5/experiment/data (the CSV row of flat_experiment.py at 30 Hz) and /usv5/experiment/plan_heading.
-The time axis is the duration of the initial plan (column t_end) and grows if the run lasts longer. The path is
+The time axis ends when the experiment does: end of the active plan (column t_end) + hold_after. The path is
 recorded from RViz.
 
   ros2 run experimental_tools flat_paper_plotter.py                     (on the PC, ROS_DOMAIN_ID 0)
@@ -153,6 +153,11 @@ def main():
     os.environ.setdefault('ROS_DOMAIN_ID', '0')
     t_window = a.duration or 120.0          # until the first row gives the duration of the initial plan
     axis = {'set': a.duration > 0}
+    try:
+        from experimental_tools import usv
+        hold_after = float(usv.load_config().get('flat_options', {}).get('hold_after', 5.0))
+    except Exception:
+        hold_after = 5.0
 
     store = Store()
     node = None
@@ -238,11 +243,13 @@ def main():
             return ()
         t = d['t']
         nonlocal t_window
-        if not axis['set'] and 't_end' in d and d['t_end'][0] > 0:     # duration of the initial plan
-            t_window = float(d['t_end'][0])
-            axis['set'] = True
-            for ax in all_axes:
-                ax.set_xlim(0.0, t_window)
+        if not axis['set'] and 't_end' in d and np.any(d['t_end'] > 0):
+            # end of the experiment = end of the active plan + hold_after (flat_experiment stops there); follows replans
+            t_exp = float(d['t_end'][d['t_end'] > 0][-1]) + hold_after
+            if abs(t_exp - t_window) > 0.5:
+                t_window = t_exp
+                for ax in all_axes:
+                    ax.set_xlim(0.0, max(t_window, t[-1]))
         e = 100 * np.hypot(d['x'] - d['xr'], d['y'] - d['yr'])
         l_err.set_data(t, e)
         if e.max() > ax_err.get_ylim()[1]:
