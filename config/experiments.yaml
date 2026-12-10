@@ -141,7 +141,7 @@ experiments:
     leader_topic: /blueROV/odom/reference   # nav_msgs/Odometry, same odom frame as /usv5/odometry/filtered
     zeta: 1.0
     wn: 2.0             # [rad/s]; lag of the reference behind a leader at constant speed: (2 zeta + 1) / wn = 1.5 s
-    duration: 0.0       # <= 0: until Ctrl+C
+    duration: 120.0     # [s]; then the thrusters stop, the CSV is saved and the launch (and its rosbag) ends; <= 0: until Ctrl+C
     leader_timeout: 1.0 # warning without leader samples for this long (the last pose is held) [s]
 
 # options of the flatness core (defaults of closed_loop_sim for cases 1-3)

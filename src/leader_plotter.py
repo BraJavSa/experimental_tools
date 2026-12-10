@@ -2,10 +2,10 @@
 """Live plotter of the leader-follower experiment (runs on the PC, ROS_DOMAIN_ID=0).
 
 Subscribes to /usv5/experiment/data (published at 30 Hz by leader_experiment.py) and shows
-  1. Trajectory: leader (BlueROV2 projected), filtered reference and USV in the pool frame
-  2. Position Error: e_x, e_y [m]
-  3. Heading Error: e_psi [rad]
-  4. Control Actions: tau_u, tau_v, tau_r
+  1. Tracking Error: e_x, e_y [m], e_psi [rad]
+  2. Control Actions: tau_u, tau_v, tau_r
+  3. Leader and Reference Position: x_a, y_a of the BlueROV2 (dashed) and x_d, y_d of the third-order filter
+  4. Sliding Errors: s_u, s_v, s_r
 
 Usage (on the PC):
   ros2 run experimental_tools leader_plotter.py          # time axis 120 s (grows if the run lasts longer)
@@ -25,7 +25,7 @@ from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray
 
 BLUE, RED, GREEN = '#3A7FC4', '#D7262E', '#2BA84A'
-KEYS = ['t', 'x', 'y', 'xd', 'yd', 'xa', 'ya', 'ex', 'ey', 'epsi', 'Tu', 'Tv', 'Tr']
+KEYS = ['t', 'xd', 'yd', 'xa', 'ya', 'ex', 'ey', 'epsi', 'su', 'sv', 'sr', 'Tu', 'Tv', 'Tr']
 
 
 class LeaderPlotterNode(Node):
@@ -76,36 +76,40 @@ def main():
         fig.canvas.manager.resize(1936, 1082)
     except Exception:
         pass
-    ax_xy, ax_pos = axes[0, 0], axes[0, 1]
-    ax_psi, ax_tau = axes[1, 0], axes[1, 1]
+    ax_err, ax_tau = axes[0, 0], axes[0, 1]
+    ax_p, ax_h = axes[1, 0], axes[1, 1]
 
-    ax_xy.plot([ar[0], ar[1], ar[1], ar[0], ar[0]], [ar[2], ar[2], ar[3], ar[3], ar[2]], color='gray', lw=0.8)
-    l_a, = ax_xy.plot([], [], color=GREEN, lw=1.2, ls=':', label='Leader')
-    l_d, = ax_xy.plot([], [], color=RED, lw=1.4, ls='--', label='Reference')
-    l_u, = ax_xy.plot([], [], color=BLUE, lw=1.6, label='USV')
-    ax_xy.set_title('Trajectory')
-    ax_xy.set_xlabel(r'$x\ [\mathrm{m}]$'); ax_xy.set_ylabel(r'$y\ [\mathrm{m}]$')
-    ax_xy.set_xlim(ar[0] - 0.5, ar[1] + 0.5); ax_xy.set_ylim(ar[2] - 0.5, ar[3] + 0.5)
-    ax_xy.set_aspect('equal', adjustable='box')
-    ax_xy.legend(loc='upper right')
-
-    def time_axis(ax, title, ylabel, ylim):
+    def time_axis(ax, title, ylabel, ylim=None):
         ax.axhline(0, color='gray', lw=0.6)
         ax.set_title(title); ax.set_ylabel(ylabel); ax.set_xlabel(r'$t\ [\mathrm{s}]$')
-        ax.set_xlim(0.0, W); ax.set_ylim(*ylim)
+        ax.set_xlim(0.0, W)
+        if ylim:
+            ax.set_ylim(*ylim)
 
-    l_ex, = ax_pos.plot([], [], color=BLUE, lw=1.6, label=r'$e_x$')
-    l_ey, = ax_pos.plot([], [], color=RED, lw=1.6, label=r'$e_y$')
-    time_axis(ax_pos, 'Position Error', r'$[\mathrm{m}]$', (-0.6, 0.6))
-    ax_pos.legend(loc='upper right')
-    l_psi, = ax_psi.plot([], [], color=GREEN, lw=1.6, label=r'$e_\psi$')
-    time_axis(ax_psi, 'Heading Error', r'$[\mathrm{rad}]$', (-0.6, 0.6))
-    ax_psi.legend(loc='upper right')
+    l_ex, = ax_err.plot([], [], color=BLUE, lw=1.6, label=r'$e_x$')
+    l_ey, = ax_err.plot([], [], color=RED, lw=1.6, label=r'$e_y$')
+    l_psi, = ax_err.plot([], [], color=GREEN, lw=1.6, label=r'$e_\psi$')
+    time_axis(ax_err, 'Tracking Error', r'$[\mathrm{m},\ \mathrm{rad}]$', (-0.6, 0.6))
+    ax_err.legend(loc='upper right', ncol=3)
+
     l_tu, = ax_tau.plot([], [], color=BLUE, lw=1.5, label=r'$\tau_u$')
     l_tv, = ax_tau.plot([], [], color=RED, lw=1.5, label=r'$\tau_v$')
     l_tr, = ax_tau.plot([], [], color=GREEN, lw=1.5, label=r'$\tau_r$')
     time_axis(ax_tau, 'Control Actions', r'$[\mathrm{N},\ \mathrm{N{\cdot}m}]$', (-25.0, 25.0))
-    ax_tau.legend(loc='upper right')
+    ax_tau.legend(loc='upper right', ncol=3)
+
+    l_xa, = ax_p.plot([], [], color=BLUE, lw=1.2, ls='--', label=r'$x_a$')
+    l_xd, = ax_p.plot([], [], color=BLUE, lw=1.6, label=r'$x_d$')
+    l_ya, = ax_p.plot([], [], color=RED, lw=1.2, ls='--', label=r'$y_a$')
+    l_yd, = ax_p.plot([], [], color=RED, lw=1.6, label=r'$y_d$')
+    time_axis(ax_p, 'Leader and Reference Position', r'$[\mathrm{m}]$', (min(ar[0], ar[2]) - 0.5, max(ar[1], ar[3]) + 0.5))
+    ax_p.legend(loc='lower right', ncol=2)
+
+    l_su, = ax_h.plot([], [], color=BLUE, lw=1.5, label=r'$s_u$')
+    l_sv, = ax_h.plot([], [], color=RED, lw=1.5, label=r'$s_v$')
+    l_sr, = ax_h.plot([], [], color=GREEN, lw=1.5, label=r'$s_r$')
+    time_axis(ax_h, 'Sliding Errors', r'$[\mathrm{m/s},\ \mathrm{rad/s}]$', (-0.5, 0.5))
+    ax_h.legend(loc='upper right', ncol=3)
 
     def update(_frame):
         with node.lock:
@@ -113,12 +117,18 @@ def main():
                 return ()
             d = {k: list(v) for k, v in node.q.items()}
         t = d['t']
-        l_a.set_data(d['xa'], d['ya']); l_d.set_data(d['xd'], d['yd']); l_u.set_data(d['x'], d['y'])
-        l_ex.set_data(t, d['ex']); l_ey.set_data(t, d['ey'])
-        l_psi.set_data(t, d['epsi'])
+        l_ex.set_data(t, d['ex']); l_ey.set_data(t, d['ey']); l_psi.set_data(t, d['epsi'])
         l_tu.set_data(t, d['Tu']); l_tv.set_data(t, d['Tv']); l_tr.set_data(t, d['Tr'])
+        l_xa.set_data(t, d['xa']); l_xd.set_data(t, d['xd']); l_ya.set_data(t, d['ya']); l_yd.set_data(t, d['yd'])
+        l_su.set_data(t, d['su']); l_sv.set_data(t, d['sv']); l_sr.set_data(t, d['sr'])
+        # error and sliding axes grow to the largest value seen (e.g. the initial error) and never shrink
+        for ax, keys, base in ((ax_err, ('ex', 'ey', 'epsi'), 0.6), (ax_h, ('su', 'sv', 'sr'), 0.5)):
+            m = max(max(abs(v) for v in d[k]) for k in keys)
+            lim = max(base, 1.1 * m, ax.get_ylim()[1])
+            if lim > ax.get_ylim()[1]:
+                ax.set_ylim(-lim, lim)
         if t[-1] > W:
-            for ax in (ax_pos, ax_psi, ax_tau):
+            for ax in (ax_err, ax_tau, ax_p, ax_h):
                 ax.set_xlim(0.0, t[-1] + 5.0)
         return ()
 
