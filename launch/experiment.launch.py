@@ -1,6 +1,6 @@
 """Runs an experiment and records it on the vehicle (ROS_DOMAIN_ID 5).
 
-  ros2 launch experimental_tools experiment.launch.py experiment:=t1    (openloop | sc1 | sc2 | sc3 | sc4 | t1 | t2 | t3)
+  ros2 launch experimental_tools experiment.launch.py experiment:=t1    (openloop | sc1 | sc2 | sc3 | sc4 | t1 | t2 | t3 | lf)
   ros2 launch experimental_tools experiment.launch.py experiment:=sc2 vfrac:=0.6
 
 Output: <output_dir>/<experiment>_<date>/ with the CSVs of the node and the rosbag (bag/) of the odometry, IMU,
@@ -29,7 +29,7 @@ def setup(context):
     cfg = load(cfg_path)
     exp = cfg['experiments'][name]
     out = run_dir(cfg, name)
-    exe_by_type = {'openloop': 'openloop_8.py', 'flat': 'flat_experiment.py', 'sta': 'sta_experiment.py'}
+    exe_by_type = {'openloop': 'openloop_8.py', 'flat': 'flat_experiment.py', 'sta': 'sta_experiment.py', 'leader': 'leader_experiment.py'}
     exe = exe_by_type[exp['type']]
     node = Node(package='experimental_tools', executable=exe, name=name, output='screen', emulate_tty=True,
                 parameters=[{'experiment': name, 'config': cfg_path, 'out_dir': out,
@@ -37,6 +37,8 @@ def setup(context):
     tp = cfg['topics']
     topics = [tp['odom'], tp['pwm'], tp['autonomous'], tp['reference'], tp['data'], tp['plan'], tp['markers'], tp.get('plan_heading', '/usv5/experiment/plan_heading'),
               '/usv5/imu/data', '/usv5/camera_pose', '/usv5/motor_feedback', '/tf', '/tf_static']
+    if 'leader_topic' in exp:
+        topics.append(exp['leader_topic'])
     # camera_pose: raw tag pose (bridged); motor_feedback: what the Arduino writes to the ESCs
     bag = ExecuteProcess(cmd=['ros2', 'bag', 'record', '-o', os.path.join(out, 'bag'), '--storage', 'mcap'] + topics,
                          output='screen', condition=IfCondition(LaunchConfiguration('record')))
@@ -46,7 +48,7 @@ def setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('experiment', default_value='sc1', description='openloop | sc1 | sc2 | sc3 | sc4 | t1 | t2 | t3'),
+        DeclareLaunchArgument('experiment', default_value='sc1', description='openloop | sc1 | sc2 | sc3 | sc4 | t1 | t2 | t3 | lf'),
         DeclareLaunchArgument('config', default_value='', description='experiments.yaml (default: the installed one)'),
         DeclareLaunchArgument('record', default_value='true', description='record a rosbag on this machine'),
         DeclareLaunchArgument('vfrac', default_value='-1.0',

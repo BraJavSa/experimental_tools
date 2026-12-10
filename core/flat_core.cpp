@@ -45,6 +45,10 @@ struct Opt {   // defaults of closed_loop_sim (cases 1-3)
   // (sc2 in the pool: 2 rad at waypoint 3); psi_blend > 0 replaces the hold by a quintic transition from the heading
   // psi_blend seconds before the slow interval to the heading psi_blend seconds after it (0: as closed_loop_sim)
   double psi_blend = 0.0;
+  // last leg (towards the final waypoint): the heading of the velocity is ill-defined while the plan slows down to
+  // stop, so it is replaced by a fixed heading, the direction from the second-to-last to the last waypoint, computed
+  // once in fc_start and never recomputed (also after replanning); quintic transition at the start of the leg
+  int psi_last = 0; int last_wp = -1; double psi_end = 0.0;
   // vfrac > 0: the nominal speed of the initial durations is vfrac x the top surge speed of the model at the thruster
   // limits (vnom is then ignored); the plan is stretched only if it asks for more thrust than chi_max allows
   double vfrac = 0.0;
@@ -119,6 +123,28 @@ PsiRef build_psi(const Plan& A, double ts, double psi_now, double blendT, const 
       i = b;
     }
   }
+  if (o.psi_last && o.last_wp > 0) {   // fixed heading on the last leg
+    double tl = 0.0; size_t k = 0;
+    for (; k < A.T.size() && A.wp[k] < o.last_wp; ++k) tl += A.T[k];
+    if (k < A.T.size()) {
+      const int il = std::max(0, int(std::ceil((A.t0 + tl - ts) / dt - 1e-9)));
+      if (il < n) {
+        const double hl = R.s[il];
+        const double he = o.psi_end + 2 * M_PI * std::round((hl - o.psi_end) / (2 * M_PI));
+        const double Tb = std::min(o.psi_blend > 0.0 ? o.psi_blend : 2.0, 0.5 * (A.total() - tl));
+        const int nb = il == 0 ? 0 : std::max(1, int(Tb / dt));
+        for (int i = il; i < n; ++i) {
+          const int j = i - il;
+          if (j < nb) {
+            const double T = nb * dt, x = double(j) / nb, sm = x * x * x * (10 - 15 * x + 6 * x * x);
+            R.s[i] = hl + (he - hl) * sm;
+            R.d1[i] = (he - hl) * 30 * x * x * (1 - x) * (1 - x) / T;
+            R.d2[i] = (he - hl) * 60 * x * (1 - x) * (1 - 2 * x) / (T * T);
+          } else { R.s[i] = he; R.d1[i] = 0.0; R.d2[i] = 0.0; }
+        }
+      }
+    }
+  }
   const double d0 = psi_now - R.s[0];
   for (int i = 0; i < n; ++i) {
     const double t = i * dt; if (t >= blendT) break;
@@ -176,6 +202,7 @@ int fc_set(void* h, const char* key, double v) {
   else if (k == "poi") o.poi = int(v); else if (k == "poi_x") o.poi_x = v; else if (k == "poi_y") o.poi_y = v;
   else if (k == "wpsi_min") o.wpsi_min = v; else if (k == "hold_end") o.hold_end = int(v);
   else if (k == "psi_blend") o.psi_blend = v;
+  else if (k == "psi_last") o.psi_last = int(v);
   else if (k == "vfrac") o.vfrac = v;
   else if (k == "replan_ms") o.replan_ms = v;
   else return 0;
@@ -191,6 +218,10 @@ const char* fc_message(void* h) { return static_cast<Core*>(h)->msg.c_str(); }
 int fc_start(void* h, double x, double y, double psi, double* info) {
   auto* c = static_cast<Core*>(h); auto& o = c->o;
   c->W[0] = {x, y};
+  if (c->W.size() >= 2) {   // fixed heading of the last leg (psi_last), from the waypoints, computed once
+    const Vec2& p1 = c->W[c->W.size() - 2]; const Vec2& p2 = c->W.back();
+    o.last_wp = int(c->W.size()) - 1; o.psi_end = std::atan2(p2[1] - p1[1], p2[0] - p1[0]);
+  }
   double vnom = o.vnom;
   if (o.vfrac > 0.0) {
     // top surge speed: largest u whose damping force (Xu + Xuu |u|) u is realizable, chi = spread of B+ tau / range <= 1

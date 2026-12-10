@@ -43,6 +43,10 @@ install(PROGRAMS
   src/openloop_8.py
   src/flat_experiment.py
   src/sta_experiment.py
+  src/leader_experiment.py
+  src/leader_plotter.py
+  src/virtual_leader.py
+  src/bluerov_viz.py
   src/live_plotter.py
   src/flat_paper_plotter.py
   src/usv_sim.py

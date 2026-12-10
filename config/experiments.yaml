@@ -133,6 +133,17 @@ experiments:
     psi_amp: 1.0471975512      # pi / 3
     start_offset: [-0.4, 0.3, -0.35]
 
+  # leader-follower (smc_full_actuated, Campaign 4): PlaDyPos follows the BlueROV2 pose projected onto the surface.
+  # The leader pose is filtered by the third-order reference model (zeta, wn) and tracked with sta_options.
+  lf:
+    type: leader
+    tag: LF
+    leader_topic: /blueROV/odom/reference   # nav_msgs/Odometry, same odom frame as /usv5/odometry/filtered
+    zeta: 1.0
+    wn: 2.0             # [rad/s]; lag of the reference behind a leader at constant speed: (2 zeta + 1) / wn = 1.5 s
+    duration: 0.0       # <= 0: until Ctrl+C
+    leader_timeout: 1.0 # warning without leader samples for this long (the last pose is held) [s]
+
 # options of the flatness core (defaults of closed_loop_sim for cases 1-3)
 # vnom 0.35 m/s: 0.25 x1.41 (the workspace of 2026-12-08 is x1.38 / x1.44 the previous one), same plan durations. chi_max 0.70 as in the simulations of the paper: the model of 2026-12-08 is identified up
 # to |mu| = 0.9 (was 0.40 with the previous model, identified only up to |mu| ~0.6; sc2 was stretched x1.96, now x1.48).
@@ -155,9 +166,21 @@ experiments:
 # (pose/velocity). At that delay vfrac 0.70 + chi_max 1.0 saturates 37-45 % of the time. vfrac 0.50, observer
 # l2 3.0 -> 1.5 and rw 1.0 -> 3.0: sc1 5.4 / sc2 5.1 cm, no saturation and no replanning even at 0.40 s
 # (before: 13.7 cm, 17 replannings); 3.7 cm at 0.30 s with qv 3.0 instead of rw 3.0 but not robust to 0.40 s.
-flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 1.0, vfrac: 0.50, vnom: 0.35, psi_chimax: 0.60, psiadj: 1,
+# chi_max 0.85 (2026-12-09, sc1 real with vfrac 0.8): the plan was stretched x1.39 to chi = 1, so it used the whole thrust
+# range and the feedback had no margin (31 % saturated at 30-35 s, 0.24 m error). 15 % of the thrust range is kept for the
+# control law: calibrated replay 5.8 -> 4.5 cm RMSE, saturated 23 -> 4 % of the time (plan 37.6 -> 44.8 s).
+# psi_last (2026-12-09, sc1 real with vfrac 0.8): near the goal the vehicle overshot 0.23 m, two replans followed and the
+# heading of the new slow plans turned 165 deg (190 -> 25 deg) with the vehicle almost stopped. psi_last 1 holds on the
+# last leg the direction from the second-to-last to the last waypoint, computed once and not after replanning.
+# gains (2026-12-09, from sc1 real with vfrac 0.8): replay with the plant calibrated to that run (Xuu 37 instead of 54.3,
+# pool disturbance x1.0/x1.5, delays 0.05/0.12 s, chi_max 0.85, psi_last 1). The observer l1 3.5, l2 1.5 had a slow pole
+# at -0.5 rad/s and left the surge mismatch uncompensated: 5.1 cm, 3.6 deg. l1 6, l2 9 (double pole at -3 rad/s,
+# l1^2 = 4 l2), rw 2, qpsi 10: 2.4 cm, 1.5 deg (2.8 cm with x1.5 disturbance, 3.8 cm with 0.25 s velocity delay).
+# rw 1 or l1 8, l2 16 are 0.3-0.5 cm better nominally but chatter with 0.25 s delay. Previous: rw 3, qpsi 5, l1 3.5, l2 1.5.
+flat_options: {tube: 0.20, minint: 1.0, delay: 0.10, kappa: 1.0, chi_max: 0.85, vfrac: 0.50, vnom: 0.35, psi_chimax: 0.60, psiadj: 1,
                rr: 0.50, margin: 0.15, hold_after: 5.0, Nmpc: 20, replan_ms: 100.0,
-               qp: 10.0, qv: 0.7, rw: 3.0, qpsi: 5.0, vpsi: 0.01, l1: 3.5, l2: 1.5, hold_end: 1, psi_blend: 2.0}
+               qp: 10.0, qv: 0.7, rw: 2.0, qpsi: 10.0, vpsi: 0.01, l1: 6.0, l2: 9.0, hold_end: 1, psi_blend: 2.0,
+               psi_last: 1}
 # hold_end (flat_core, pool only): full heading weight on the final heading after the end of the plan; with the heading
 # weight (plan speed / vpsi)^2 the heading is free once the plan stops (sc1, Dec 2026: drifted 0.9 rad after the end).
 # psi_blend: at sharp corners the plan nearly stops and the heading of its velocity jumped (2 rad in sc2); quintic
